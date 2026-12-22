@@ -1,7 +1,7 @@
 import { Database } from "bun:sqlite";
 import { beforeEach, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { app, queue } from "../src/index";
+import { app, queue } from "../src/app";
 
 /** Just enough of the D1 interface, backed by in-memory SQLite. */
 const createDb = () => {
