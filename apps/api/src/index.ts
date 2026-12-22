@@ -5,6 +5,7 @@ import { isAllowedOrigin, rejectForeignOrigin } from "./middleware/origin";
 import { authRoutes } from "./routes/auth/auth.routes";
 import { API_BASE_PATH, authPath } from "./routes/paths";
 import { rateLimit } from "./middleware/rate-limit";
+import { mediaRoutes } from "./routes/media";
 import { moderationRoutes } from "./routes/moderation";
 import { notificationRoutes } from "./routes/notifications";
 import { postRoutes } from "./routes/posts";
@@ -36,6 +37,7 @@ app.route(`${API_BASE_PATH}/posts`, postRoutes);
 app.route(`${API_BASE_PATH}/users`, userRoutes);
 app.route(`${API_BASE_PATH}/notifications`, notificationRoutes);
 app.route(`${API_BASE_PATH}/moderation`, moderationRoutes);
+app.route(`${API_BASE_PATH}/media`, mediaRoutes);
 
 app.get("/message", (c) => c.redirect(`${API_BASE_PATH}/message`));
 app.get("/auth/*", (c) => c.redirect(`${API_BASE_PATH}${c.req.path}`));

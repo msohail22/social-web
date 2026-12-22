@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware";
 import { moderate } from "../services/moderation";
+import { feedPage } from "../services/feed";
 import { notBlocked, notMuted, notify } from "../services/social";
 import type { AppEnv } from "../types/bindings";
 import { decodeCursor, encodeCursor, likePattern, PAGE_SIZE, readJson } from "./helpers";
@@ -20,6 +21,7 @@ type PostRow = {
 	liked: number;
 	bookmarked: number;
 	author_id: string;
+	images: string;
 };
 
 // The first two bound parameters are always the viewer's id.
@@ -28,13 +30,15 @@ const SELECT_POSTS = `
 		(SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS likes,
 		(SELECT COUNT(*) FROM comments m WHERE m.post_id = p.id) AS comments,
 		EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked,
-		EXISTS (SELECT 1 FROM bookmarks k WHERE k.post_id = p.id AND k.user_id = ?) AS bookmarked
+		EXISTS (SELECT 1 FROM bookmarks k WHERE k.post_id = p.id AND k.user_id = ?) AS bookmarked,
+		(SELECT json_group_array(id) FROM (SELECT id FROM media WHERE post_id = p.id ORDER BY position)) AS images
 	FROM posts p JOIN auth_users u ON u.id = p.author_id
 `;
 
 const toPost = (row: PostRow) => ({
 	id: row.id,
 	content: row.content,
+	imageIds: JSON.parse(row.images) as string[],
 	tags: JSON.parse(row.tags) as string[],
 	createdAt: row.created_at,
 	author: { name: row.name, username: row.username },
@@ -76,7 +80,7 @@ export const postRoutes = new Hono<AppEnv>();
 
 postRoutes.use("*", requireAuth);
 
-/** Newest first. scope=feed limits to the viewer and the people they follow. */
+/** scope=feed is ranked (see services/feed.ts). Everything else is newest first. */
 postRoutes.get("/", async (c) => {
 	const viewerId = c.get("user")!.id;
 	const where: string[] = ["p.hidden = 0", notBlocked("p.author_id")];
@@ -94,8 +98,10 @@ postRoutes.get("/", async (c) => {
 	}
 
 	if (c.req.query("scope") === "feed") {
-		where.push("(p.author_id = ? OR p.author_id IN (SELECT following_id FROM follows WHERE follower_id = ?))");
-		params.push(viewerId, viewerId);
+		const { ids, nextCursor } = await feedPage(c.env, viewerId, c.req.query("cursor"), PAGE_SIZE);
+		// Visibility is checked again here, in case something changed since the order was saved.
+		const rows = await Promise.all(ids.map((id) => findRow(c.env.DB, viewerId, id)));
+		return c.json({ posts: rows.filter((row) => row !== null).map(toPost), nextCursor });
 	}
 
 	const author = c.req.query("author");
@@ -136,7 +142,9 @@ postRoutes.post("/", async (c) => {
 	const body = await readJson(c);
 	const content = typeof body.content === "string" ? body.content.trim() : "";
 
-	if (!content) return c.json({ error: "Write something before posting." }, 400);
+	const imageIds = Array.isArray(body.imageIds) ? [...new Set(body.imageIds.map(String))] : [];
+	if (!content && !imageIds.length) return c.json({ error: "Write something or add an image." }, 400);
+	if (imageIds.length > 4) return c.json({ error: "Add up to 4 images." }, 400);
 	if (content.length > MAX_POST_LENGTH) {
 		return c.json({ error: `Posts are limited to ${MAX_POST_LENGTH} characters.` }, 400);
 	}
@@ -147,7 +155,14 @@ postRoutes.post("/", async (c) => {
 	const verdict = moderate(content, c.env.BLOCKED_TERMS);
 	if (verdict.action === "reject") return c.json({ error: verdict.reason }, 422);
 
-	const repeat = await c.env.DB.prepare("SELECT 1 FROM posts WHERE author_id = ? AND content = ? AND created_at > ?")
+	for (const imageId of imageIds) {
+		const owned = await c.env.DB.prepare("SELECT 1 FROM media WHERE id = ? AND user_id = ? AND post_id IS NULL")
+			.bind(imageId, viewerId)
+			.first();
+		if (!owned) return c.json({ error: "One of the images is not available. Add it again." }, 400);
+	}
+
+	const repeat = content && !imageIds.length && await c.env.DB.prepare("SELECT 1 FROM posts WHERE author_id = ? AND content = ? AND created_at > ?")
 		.bind(viewerId, content, new Date(Date.now() - 10 * 60_000).toISOString())
 		.first();
 	if (repeat) return c.json({ error: "You already posted that a few minutes ago." }, 409);
@@ -156,6 +171,9 @@ postRoutes.post("/", async (c) => {
 		.bind(id, viewerId, content, JSON.stringify(parseTags(body.tags)), new Date().toISOString())
 		.run();
 
+	for (const [position, imageId] of imageIds.entries()) {
+		await c.env.DB.prepare("UPDATE media SET post_id = ?, position = ? WHERE id = ?").bind(id, position, imageId).run();
+	}
 	if (verdict.action === "flag") await flag(c.env.DB, id, verdict.reason);
 
 	return c.json({ post: await findPost(c.env.DB, viewerId, id) }, 201);

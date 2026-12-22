@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { api, type Post } from '../lib/api/social.service'
+import { api, imageUrl, type Post } from '../lib/api/social.service'
 import { timeAgo } from '../lib/format'
 import { useSocialMutation } from '../lib/social.hooks'
 import { useCurrentUser } from '../lib/auth'
@@ -32,6 +32,21 @@ export function PostCard({ post }: { post: Post }) {
           <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-800">{post.content}</p>
         </div>
       </div>
+
+      {post.imageIds.length > 0 ? (
+        <div className={`grid gap-2 ${post.imageIds.length > 1 ? 'grid-cols-2' : ''}`}>
+          {post.imageIds.map((id, index) => (
+            <a key={id} href={imageUrl(id)} target="_blank" rel="noreferrer">
+              <img
+                src={imageUrl(id)}
+                alt={`Image ${index + 1} posted by ${post.author.name}`}
+                loading="lazy"
+                className="aspect-video w-full rounded-md bg-slate-100 object-contain"
+              />
+            </a>
+          ))}
+        </div>
+      ) : null}
 
       {post.tags.length > 0 ? (
         <div className="flex flex-wrap gap-2">

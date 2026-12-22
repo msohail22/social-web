@@ -2,6 +2,9 @@ import type { AuthUser } from "./auth";
 
 export type Bindings = {
 	DB: D1Database;
+	MEDIA: R2Bucket;
+	FEED_CACHE: KVNamespace;
+	FEED_TTL_SECONDS?: string;
 	/** Comma-separated origins allowed to call the API from another origin. */
 	ALLOWED_ORIGINS?: string;
 	RATE_LIMITS?: string;
