@@ -1,57 +1,45 @@
-import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
-import { PostCard } from '../components/PostCard'
-import { Button, Card, Input } from '../components/ui'
-import { people, posts } from '../lib/socialData'
+import { PersonRow } from '../components/PersonRow'
+import { PostList } from '../components/PostList'
+import { ErrorNote } from '../components/Status'
+import { Card, Input } from '../components/ui'
+import { api } from '../lib/api/social.service'
 
 export function SearchPage() {
+  const [params, setParams] = useSearchParams()
+  const q = params.get('q') ?? ''
+  const people = useQuery({
+    queryKey: ['social', 'user-search', q],
+    queryFn: () => api.searchUsers(q),
+    enabled: Boolean(q.trim()),
+  })
+
   return (
     <section>
       <PageHeader title="Search" description="Find posts, people, and tags." />
 
       <div className="grid gap-4">
-        <Card className="space-y-3">
-          <Input placeholder="Search the local network" />
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm">All</Button>
-            <Button variant="ghost" size="sm">
-              People
-            </Button>
-            <Button variant="ghost" size="sm">
-              Posts
-            </Button>
-            <Button variant="ghost" size="sm">
-              Tags
-            </Button>
-          </div>
-        </Card>
+        <Input
+          type="search"
+          aria-label="Search"
+          placeholder="Search Social Web"
+          value={q}
+          onChange={(event) => setParams(event.target.value ? { q: event.target.value } : {}, { replace: true })}
+        />
 
-        <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
-          <Card className="space-y-3">
-            <h2 className="text-sm font-semibold">People</h2>
-            {people.slice(0, 3).map((person) => (
-              <Link
-                key={person.username}
-                to={`/profile/${person.username}`}
-                className="flex items-center gap-3 rounded-md p-2 hover:bg-slate-50"
-              >
-                <div className="flex size-9 items-center justify-center rounded-full bg-slate-950 text-xs font-semibold text-white">
-                  {person.avatar}
-                </div>
-                <div>
-                  <p className="text-sm font-medium">{person.name}</p>
-                  <p className="text-xs text-slate-500">@{person.username}</p>
-                </div>
-              </Link>
-            ))}
-          </Card>
-
-          <div className="grid gap-4">
-            {posts.slice(0, 2).map((post) => (
-              <PostCard key={post.id} post={post} />
-            ))}
+        {q.trim() ? (
+          <div className="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+            <Card className="space-y-3 self-start">
+              <h2 className="text-sm font-semibold">People</h2>
+              <ErrorNote error={people.error} />
+              {people.data?.users.map((person) => <PersonRow key={person.username} person={person} />)}
+              {people.data?.users.length === 0 ? <p className="text-sm text-slate-500">No people found.</p> : null}
+            </Card>
+            <PostList filter={{ q: q.trim() }} empty="No posts found." />
           </div>
-        </div>
+        ) : null}
       </div>
     </section>
   )

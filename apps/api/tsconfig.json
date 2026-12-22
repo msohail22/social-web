@@ -11,6 +11,7 @@
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx",
     "types": [
+        "bun",
         "./worker-configuration.d.ts",
         "node"
     ]

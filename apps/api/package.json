@@ -4,13 +4,18 @@
 	"scripts": {
 		"dev": "wrangler dev",
 		"deploy": "wrangler deploy --minify",
-		"cf-typegen": "wrangler types --env-interface CloudflareBindings"
+		"cf-typegen": "wrangler types --env-interface CloudflareBindings",
+		"test": "bun test",
+		"typecheck": "tsc --noEmit -p .",
+		"db:migrate": "wrangler d1 migrations apply social-web-api --local"
 	},
 	"dependencies": {
 		"hono": "^4.12.18"
 	},
 	"devDependencies": {
 		"@types/node": "^25.6.2",
-		"wrangler": "^4.90.0"
+		"wrangler": "^4.90.0",
+		"typescript": "~5.9.3",
+		"@types/bun": "latest"
 	}
 }

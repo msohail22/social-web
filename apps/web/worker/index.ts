@@ -1,12 +1,11 @@
+type ProxyEnv = { ASSETS: Fetcher; API: Fetcher };
+
+/** Forwards API calls to the API worker, so the browser only ever talks to one origin. */
 export default {
   fetch(request, env) {
-    const url = new URL(request.url);
-
-    if (url.pathname.startsWith("/api/")) {
-      return Response.json({
-        name: "Cloudflare",
-      });
+    if (new URL(request.url).pathname.startsWith("/api/")) {
+      return env.API.fetch(request);
     }
-		return env.ASSETS.fetch(request);
+    return env.ASSETS.fetch(request);
   },
-} satisfies ExportedHandler<Env & { ASSETS: Fetcher }>;
+} satisfies ExportedHandler<ProxyEnv>;
