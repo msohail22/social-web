@@ -3,7 +3,9 @@ import { ApiError, apiRequest } from './client'
 export type AuthUser = {
   id: string
   name: string
+  username: string
   email: string
+  bio: string
   createdAt: string
 }
 

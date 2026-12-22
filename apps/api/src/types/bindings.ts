@@ -1,8 +1,9 @@
 import type { AuthUser } from "./auth";
 
-export type Bindings = CloudflareBindings & {
-	AUTH_SECRET?: string;
+export type Bindings = {
 	DB: D1Database;
+	/** Comma-separated origins allowed to call the API from another origin. */
+	ALLOWED_ORIGINS?: string;
 };
 
 export type AppEnv = {

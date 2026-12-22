@@ -1,37 +1,64 @@
-import { useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { PostCard } from '../components/PostCard'
+import { ErrorNote, Loading } from '../components/Status'
 import { Button, Card, Input } from '../components/ui'
-import { posts } from '../lib/socialData'
-
-const comments = [
-  { id: '1', author: 'Maya Singh', body: 'This feels clean and easy to scan.' },
-  { id: '2', author: 'Dev Patel', body: 'The reusable card structure should scale well.' },
-]
+import { api } from '../lib/api/social.service'
+import { timeAgo } from '../lib/format'
+import { useSocialMutation } from '../lib/social.hooks'
 
 export function PostDetailPage() {
-  const { postId } = useParams()
-  const post = posts.find((item) => item.id === postId) ?? posts[0]
+  const { postId = '' } = useParams()
+  const [draft, setDraft] = useState('')
+  const post = useQuery({ queryKey: ['social', 'post', postId], queryFn: () => api.post(postId) })
+  const comments = useQuery({ queryKey: ['social', 'comments', postId], queryFn: () => api.comments(postId) })
+  const add = useSocialMutation((content: string) => api.addComment(postId, content))
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    add.mutate(draft, { onSuccess: () => setDraft('') })
+  }
+
+  if (post.error) return <ErrorNote error={post.error} onRetry={() => void post.refetch()} />
+  if (!post.data) return <Loading />
 
   return (
     <section>
       <PageHeader title="Post" description="View the full conversation for this post." />
 
       <div className="grid max-w-3xl gap-4">
-        <PostCard post={post} compact />
+        <PostCard post={post.data.post} />
 
         <Card className="space-y-3">
           <h2 className="text-sm font-semibold">Comments</h2>
-          {comments.map((comment) => (
+          <ErrorNote error={comments.error} onRetry={() => void comments.refetch()} />
+          {comments.data?.comments.map((comment) => (
             <div key={comment.id} className="rounded-md bg-slate-50 p-3">
-              <p className="text-sm font-medium">{comment.author}</p>
-              <p className="mt-1 text-sm text-slate-700">{comment.body}</p>
+              <p className="text-sm font-medium">
+                <Link to={`/profile/${comment.author.username}`} className="hover:underline">
+                  {comment.author.name}
+                </Link>
+                <span className="ml-2 font-normal text-slate-500">{timeAgo(comment.createdAt)}</span>
+              </p>
+              <p className="mt-1 break-words text-sm text-slate-700">{comment.content}</p>
             </div>
           ))}
-          <div className="flex gap-2 pt-2">
-            <Input placeholder="Write a comment" />
-            <Button>Reply</Button>
-          </div>
+          {comments.data?.comments.length === 0 ? <p className="text-sm text-slate-500">No comments yet.</p> : null}
+          <form className="flex gap-2 pt-2" onSubmit={submit}>
+            <Input
+              aria-label="Comment"
+              placeholder="Write a comment"
+              maxLength={300}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <Button type="submit" isLoading={add.isPending} disabled={!draft.trim()}>
+              Reply
+            </Button>
+          </form>
+          <ErrorNote error={add.error} />
         </Card>
       </div>
     </section>

@@ -1,11 +1,26 @@
 import type { AuthUser, SignInForm, SignUpForm } from "../../types/auth";
-import {
-	AUTH_USERS_EMAIL_INDEX_SQL,
-	AUTH_USERS_SCHEMA_SQL,
-	normalizeEmail,
-	toAuthUser,
-	type AuthUserRow,
-} from "./auth.schema";
+
+type AuthUserRow = {
+	id: string;
+	name: string;
+	username: string;
+	email: string;
+	bio: string;
+	password_hash: string;
+	password_salt: string;
+	created_at: string;
+};
+
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+export const toAuthUser = (row: AuthUserRow): AuthUser => ({
+	id: row.id,
+	name: row.name,
+	username: row.username,
+	email: row.email,
+	bio: row.bio,
+	createdAt: row.created_at,
+});
 
 const PASSWORD_HASH_ITERATIONS = 100_000;
 
@@ -20,8 +35,6 @@ export const createAuthUser = async (
 	db: D1Database,
 	{ name, email, password }: SignUpForm,
 ): Promise<AuthUser> => {
-	await ensureAuthSchema(db);
-
 	const normalizedEmail = normalizeEmail(email);
 	const existingUser = await findAuthUserRowByEmail(db, normalizedEmail);
 
@@ -30,9 +43,12 @@ export const createAuthUser = async (
 	}
 
 	const salt = crypto.randomUUID();
+	const id = crypto.randomUUID();
 	const row: AuthUserRow = {
-		id: crypto.randomUUID(),
+		id,
 		name: name.trim(),
+		username: `user_${id.replaceAll("-", "").slice(0, 12)}`,
+		bio: "",
 		email: normalizedEmail,
 		password_hash: await hashPassword(password, salt),
 		password_salt: salt,
@@ -42,11 +58,11 @@ export const createAuthUser = async (
 	await db
 		.prepare(
 			`
-				INSERT INTO auth_users (id, name, email, password_hash, password_salt, created_at)
-				VALUES (?, ?, ?, ?, ?, ?)
+				INSERT INTO auth_users (id, name, username, email, password_hash, password_salt, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?)
 			`,
 		)
-		.bind(row.id, row.name, row.email, row.password_hash, row.password_salt, row.created_at)
+		.bind(row.id, row.name, row.username, row.email, row.password_hash, row.password_salt, row.created_at)
 		.run();
 
 	return toAuthUser(row);
@@ -56,8 +72,6 @@ export const findAuthUserByCredentials = async (
 	db: D1Database,
 	{ email, password }: SignInForm,
 ): Promise<AuthUser | null> => {
-	await ensureAuthSchema(db);
-
 	const userRow = await findAuthUserRowByEmail(db, normalizeEmail(email));
 
 	if (!userRow) {
@@ -73,11 +87,6 @@ export const findAuthUserByCredentials = async (
 	return toAuthUser(userRow);
 };
 
-const ensureAuthSchema = async (db: D1Database): Promise<void> => {
-	await db.prepare(AUTH_USERS_SCHEMA_SQL).run();
-	await db.prepare(AUTH_USERS_EMAIL_INDEX_SQL).run();
-};
-
 const findAuthUserRowByEmail = async (
 	db: D1Database,
 	email: string,
@@ -85,7 +94,7 @@ const findAuthUserRowByEmail = async (
 	return db
 		.prepare(
 			`
-				SELECT id, name, email, password_hash, password_salt, created_at
+				SELECT id, name, username, email, bio, password_hash, password_salt, created_at
 				FROM auth_users
 				WHERE email = ?
 				LIMIT 1

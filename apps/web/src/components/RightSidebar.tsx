@@ -1,9 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useCurrentUser } from '../lib/auth'
-import { people } from '../lib/socialData'
-import { Button, Card, Input } from './ui'
-
-const topics = ['react', 'localfirst', 'design', 'typescript']
+import { api } from '../lib/api/social.service'
+import { getInitials } from '../lib/format'
+import { PersonRow } from './PersonRow'
+import { ErrorNote } from './Status'
+import { Card } from './ui'
 
 export function RightSidebar() {
   const currentUserQuery = useCurrentUser()
@@ -14,10 +16,6 @@ export function RightSidebar() {
   return (
     <aside className="hidden min-w-0 bg-slate-100/70 px-6 py-6 xl:block 2xl:px-8">
       <div className="sticky top-6 grid w-full gap-4">
-        <Card className="space-y-4">
-          <Input placeholder="Search Social Web" />
-        </Card>
-
         <Card className="space-y-4">
           <div>
             <p className="text-sm font-semibold text-slate-500">Signed in as</p>
@@ -58,58 +56,26 @@ export function RightSidebar() {
           )}
         </Card>
 
-        <Card>
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-slate-950">Who to follow</h2>
-            <Link to="/search" className="text-sm font-semibold text-blue-700 hover:text-blue-800">
-              See all
-            </Link>
-          </div>
-          <div className="mt-4 grid gap-4">
-            {people.slice(0, 3).map((person) => (
-              <div key={person.username} className="flex items-center justify-between gap-3">
-                <Link to={`/profile/${person.username}`} className="flex min-w-0 items-center gap-3">
-                  <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-900 text-xs font-semibold text-white">
-                    {person.avatar}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-950">{person.name}</p>
-                    <p className="truncate text-xs text-slate-500">@{person.username}</p>
-                  </div>
-                </Link>
-                <Button variant="secondary" size="sm">
-                  Follow
-                </Button>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card>
-          <h2 className="text-base font-semibold text-slate-950">Trending locally</h2>
-          <div className="mt-4 grid gap-2">
-            {topics.map((topic, index) => (
-              <Link
-                key={topic}
-                to={`/search?q=${topic}`}
-                className="rounded-md p-2 transition-colors hover:bg-slate-50"
-              >
-                <p className="text-xs font-medium text-slate-500">#{index + 1} in your network</p>
-                <p className="text-sm font-semibold text-slate-950">#{topic}</p>
-              </Link>
-            ))}
-          </div>
-        </Card>
+        {currentUser ? <Suggestions /> : null}
       </div>
     </aside>
   )
 }
 
-function getInitials(name: string) {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('')
+function Suggestions() {
+  const query = useQuery({ queryKey: ['social', 'suggestions'], queryFn: api.suggestions })
+  const people = query.data?.users ?? []
+
+  return (
+    <Card>
+      <h2 className="text-base font-semibold text-slate-950">Who to follow</h2>
+      <div className="mt-4 grid gap-4">
+        <ErrorNote error={query.error} />
+        {people.map((person) => (
+          <PersonRow key={person.username} person={person} />
+        ))}
+        {query.data && people.length === 0 ? <p className="text-sm text-slate-500">No suggestions right now.</p> : null}
+      </div>
+    </Card>
+  )
 }
