@@ -31,6 +31,10 @@ bunx wrangler d1 execute social-web-api --local --command "UPDATE auth_users SET
 
 Optional API variables: `RATE_LIMITS` (per minute, for example `post=20,like=100`) and `BLOCKED_TERMS` (comma-separated).
 
+## Images and feed
+
+Images are stored in R2 and saved feed order in KV. `bun run dev` simulates both locally. Before deploying, run `bunx wrangler r2 bucket create social-web-media` and `bunx wrangler kv namespace create FEED_CACHE`, then put the namespace id in `apps/api/wrangler.jsonc`.
+
 ## Checks
 
 - API: `bun run typecheck` and `bun test`

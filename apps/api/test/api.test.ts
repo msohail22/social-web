@@ -19,9 +19,25 @@ const createDb = () => {
 	return { prepare: (sql: string) => statement(sql) };
 };
 
-let env: { DB: any; RATE_LIMITS: string };
+const createStore = () => {
+	const files = new Map<string, Uint8Array>();
+	return {
+		put: async (key: string, value: Uint8Array) => void files.set(key, value),
+		get: async (key: string) => (files.has(key) ? { body: files.get(key) } : null),
+	};
+};
+
+const createCache = () => {
+	const values = new Map<string, string>();
+	return {
+		put: async (key: string, value: string) => void values.set(key, value),
+		get: async (key: string) => (values.has(key) ? JSON.parse(values.get(key)!) : null),
+	};
+};
+
+let env: { DB: any; RATE_LIMITS: string; MEDIA: unknown; FEED_CACHE: unknown };
 beforeEach(() => {
-	env = { DB: createDb(), RATE_LIMITS: "auth=1000,post=1000" };
+	env = { DB: createDb(), RATE_LIMITS: "auth=1000,post=1000", MEDIA: createStore(), FEED_CACHE: createCache() };
 });
 
 const call = async (path: string, method = "GET", cookie = "", body?: unknown, headers: Record<string, string> = {}) => {
@@ -173,4 +189,55 @@ test("rate limits and repeat posts", async () => {
 	const limited = await call("/posts", "POST", a.cookie, { content: "other" });
 	expect(limited.status).toBe(429);
 	expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+});
+
+const upload = (cookie: string, bytes: number[] | Uint8Array) =>
+	app.request(
+		"http://localhost/api/v1/media",
+		{ method: "POST", headers: { Accept: "application/json", Cookie: cookie }, body: new Uint8Array(bytes) },
+		env as never,
+	);
+
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+test("image uploads are checked, private until posted, and follow post visibility", async () => {
+	const a = await signUp("a");
+	const b = await signUp("b");
+	expect((await upload(a.cookie, [60, 115, 118, 103])).status).toBe(415);
+	expect((await upload(a.cookie, new Uint8Array(5 * 1024 * 1024 + 1))).status).toBe(413);
+
+	const { id } = (await (await upload(a.cookie, PNG)).json()) as { id: string };
+	const view = (cookie: string) =>
+		app.request(`http://localhost/api/v1/media/${id}`, { headers: { Cookie: cookie } }, env as never);
+	expect((await view(b.cookie)).status).toBe(404);
+	expect((await call("/posts", "POST", b.cookie, { content: "mine", imageIds: [id] })).status).toBe(400);
+
+	const post = (await call("/posts", "POST", a.cookie, { content: "", imageIds: [id] })).data.post;
+	expect(post.imageIds).toEqual([id]);
+	expect((await view(b.cookie)).headers.get("content-type")).toBe("image/png");
+
+	await call(`/users/${b.username}/block`, "PUT", a.cookie);
+	expect((await view(b.cookie)).status).toBe(404);
+});
+
+test("feed ranks liked posts higher and stays stable across pages", async () => {
+	const a = await signUp("a");
+	const ids: string[] = [];
+	for (let i = 0; i < 25; i++) {
+		ids.push((await call("/posts", "POST", a.cookie, { content: `n${i}` })).data.post.id);
+		// Spread posts a minute apart so that the ranking has something to order.
+		await env.DB.prepare("UPDATE posts SET created_at = ? WHERE id = ?")
+			.bind(new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), ids[i])
+			.run();
+	}
+	await call(`/posts/${ids[0]}/like`, "PUT", a.cookie);
+
+	const first = (await call("/posts?scope=feed", "GET", a.cookie)).data;
+	expect(first.posts[0].id).toBe(ids[0]);
+
+	await call(`/posts/${ids[1]}/like`, "PUT", a.cookie);
+	const second = (await call(`/posts?scope=feed&cursor=${first.nextCursor}`, "GET", a.cookie)).data;
+	const seen = [...first.posts, ...second.posts].map((p: any) => p.id);
+	expect(new Set(seen).size).toBe(25);
+	expect(second.nextCursor).toBeNull();
 });

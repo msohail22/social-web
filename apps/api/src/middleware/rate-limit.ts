@@ -2,7 +2,7 @@ import type { MiddlewareHandler } from "hono";
 import type { AppEnv } from "../types/bindings";
 
 /** Requests allowed per minute. Override with RATE_LIMITS, e.g. "post=20,like=100". */
-const DEFAULT_LIMITS = { auth: 10, post: 10, comment: 20, like: 60, follow: 30, report: 10 };
+const DEFAULT_LIMITS = { auth: 10, post: 10, comment: 20, like: 60, follow: 30, report: 10, media: 20 };
 
 type Category = keyof typeof DEFAULT_LIMITS;
 
@@ -19,6 +19,7 @@ const categoryFor = (method: string, path: string): Category | null => {
 	if (path.endsWith("/like")) return "like";
 	if (path.endsWith("/follow")) return "follow";
 	if (path.endsWith("/report")) return "report";
+	if (path.endsWith("/media")) return "media";
 	return null;
 };
 

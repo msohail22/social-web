@@ -18,6 +18,8 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "social-web-media" }],
+	"kv_namespaces": [{ "binding": "FEED_CACHE", "id": "local-feed-cache" }],
 	"d1_databases": [
 		{
 			"binding": "DB",

@@ -1,4 +1,5 @@
-import { apiRequest } from './client'
+import { compressImage } from '../images'
+import { apiRequest, API_BASE_URL } from './client'
 
 export type Author = { name: string; username: string }
 
@@ -11,6 +12,7 @@ export type Post = {
   likeCount: number
   commentCount: number
   likedByMe: boolean
+  imageIds: string[]
   bookmarkedByMe: boolean
 }
 
@@ -40,6 +42,8 @@ export type Notification = {
 }
 export type Preferences = { likes: boolean; comments: boolean; follows: boolean }
 export type Report = { id: string; reason: string; createdAt: string; postId: string; content: string; author: string }
+
+export const imageUrl = (id: string) => `${API_BASE_URL}/media/${encodeURIComponent(id)}`
 
 export type PostPage = { posts: Post[]; nextCursor: string | null }
 export type UserPage = { users: Profile[]; nextOffset: number | null }
@@ -72,7 +76,19 @@ export const api = {
   posts: (filter: PostFilter, cursor: string) =>
     apiRequest<PostPage>(`/posts?${new URLSearchParams({ ...filter, cursor })}`),
   post: (id: string) => apiRequest<{ post: Post }>(post(id)),
-  createPost: (input: { content: string; tags: string[] }) => send<{ post: Post }>('/posts', 'POST', input),
+  createPost: async ({ files, ...input }: { content: string; tags: string[]; files: File[] }) => {
+    const imageIds: string[] = []
+    for (const file of files) {
+      const body = await compressImage(file)
+      const { id } = await apiRequest<{ id: string }>('/media', {
+        method: 'POST',
+        headers: { 'Content-Type': body.type },
+        body,
+      })
+      imageIds.push(id)
+    }
+    return send<{ post: Post }>('/posts', 'POST', { ...input, imageIds })
+  },
   setLike: (id: string, liked: boolean) => send<{ post: Post }>(`${post(id)}/like`, liked ? 'PUT' : 'DELETE'),
   comments: (id: string) => apiRequest<{ comments: Comment[] }>(`${post(id)}/comments`),
   addComment: (id: string, content: string) =>
