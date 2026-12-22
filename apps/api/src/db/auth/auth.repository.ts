@@ -9,6 +9,7 @@ type AuthUserRow = {
 	password_hash: string;
 	password_salt: string;
 	created_at: string;
+	is_admin?: number;
 };
 
 export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
@@ -20,6 +21,7 @@ export const toAuthUser = (row: AuthUserRow): AuthUser => ({
 	email: row.email,
 	bio: row.bio,
 	createdAt: row.created_at,
+	isAdmin: Boolean(row.is_admin),
 });
 
 const PASSWORD_HASH_ITERATIONS = 100_000;
@@ -94,7 +96,7 @@ const findAuthUserRowByEmail = async (
 	return db
 		.prepare(
 			`
-				SELECT id, name, username, email, bio, password_hash, password_salt, created_at
+				SELECT id, name, username, email, bio, is_admin, password_hash, password_salt, created_at
 				FROM auth_users
 				WHERE email = ?
 				LIMIT 1

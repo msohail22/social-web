@@ -13,6 +13,7 @@ import {
   LoginPage,
   LogoutPage,
   MessagesPage,
+  ModerationPage,
   NotFoundPage,
   NotificationsPage,
   PostDetailPage,
@@ -41,6 +42,7 @@ function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="bookmarks" element={<BookmarksPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="moderation" element={<ModerationPage />} />
       </Route>
 
       <Route path="login" element={<LoginPage />} />

@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useCurrentUser } from '../lib/auth'
 import { RightSidebar } from './RightSidebar'
 
 const navItems = [
@@ -20,6 +21,9 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 }
 
 export function AppShell() {
+  const isAdmin = useCurrentUser().data?.user?.isAdmin
+  const items = isAdmin ? [...navItems, { label: 'Moderation', to: '/moderation' }] : navItems
+
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-950">
       <div className="grid min-h-screen w-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_26rem] 2xl:grid-cols-[17rem_minmax(0,1fr)_30rem]">
@@ -37,7 +41,7 @@ export function AppShell() {
           </div>
 
           <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-            {navItems.map((item) => (
+            {items.map((item) => (
               <NavLink key={item.to} to={item.to} className={navLinkClass} end={item.to === '/'}>
                 {item.label}
               </NavLink>

@@ -1,4 +1,8 @@
+import { useQuery } from '@tanstack/react-query'
 import { PageHeader } from '../components/PageHeader'
+import { ErrorNote, Loading } from '../components/Status'
+import { api } from '../lib/api/social.service'
+import { useSocialMutation } from '../lib/social.hooks'
 import { Button, Card, Input } from '../components/ui'
 
 export function SettingsPage() {
@@ -7,6 +11,8 @@ export function SettingsPage() {
       <PageHeader title="Settings" description="Manage account, privacy, and local data preferences." />
 
       <div className="grid max-w-3xl gap-4">
+        <NotificationPreferences />
+
         <Card className="space-y-4">
           <h2 className="text-base font-semibold">Account</h2>
           <div className="grid gap-2">
@@ -41,5 +47,32 @@ export function SettingsPage() {
         </Card>
       </div>
     </section>
+  )
+}
+
+function NotificationPreferences() {
+  const query = useQuery({ queryKey: ['social', 'preferences'], queryFn: api.preferences })
+  const save = useSocialMutation(api.savePreferences)
+  const value = save.isPending ? save.variables : query.data
+
+  return (
+    <Card className="space-y-3">
+      <h2 className="text-base font-semibold">Notifications</h2>
+      <ErrorNote error={query.error ?? save.error} />
+      {query.isLoading ? <Loading /> : null}
+      {value
+        ? (['likes', 'comments', 'follows'] as const).map((key) => (
+            <label key={key} className="flex items-center gap-3 text-sm capitalize">
+              <input
+                type="checkbox"
+                checked={value[key]}
+                disabled={save.isPending}
+                onChange={(event) => save.mutate({ ...value, [key]: event.target.checked })}
+              />
+              {key}
+            </label>
+          ))
+        : null}
+    </Card>
   )
 }

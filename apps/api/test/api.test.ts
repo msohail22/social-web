@@ -19,9 +19,9 @@ const createDb = () => {
 	return { prepare: (sql: string) => statement(sql) };
 };
 
-let env: { DB: unknown };
+let env: { DB: any; RATE_LIMITS: string };
 beforeEach(() => {
-	env = { DB: createDb() };
+	env = { DB: createDb(), RATE_LIMITS: "auth=1000,post=1000" };
 });
 
 const call = async (path: string, method = "GET", cookie = "", body?: unknown, headers: Record<string, string> = {}) => {
@@ -111,4 +111,66 @@ test("validation, search wildcards and username rules", async () => {
 	await call("/users/me", "PATCH", a.cookie, { name: "A", username: "taken" });
 	expect((await call("/users/me", "PATCH", b.cookie, { name: "B", username: "taken" })).status).toBe(409);
 	expect((await call(`/users/taken/follow`, "PUT", a.cookie)).status).toBe(400);
+});
+
+test("notifications respect preferences and are not duplicated", async () => {
+	const a = await signUp("a");
+	const b = await signUp("b");
+	await call(`/users/${b.username}/follow`, "PUT", a.cookie);
+	await call(`/users/${b.username}/follow`, "DELETE", a.cookie);
+	await call(`/users/${b.username}/follow`, "PUT", a.cookie);
+	expect((await call("/notifications", "GET", b.cookie)).data.notifications).toHaveLength(1);
+
+	await call("/notifications/preferences", "PUT", b.cookie, { likes: false, comments: true, follows: true });
+	const post = (await call("/posts", "POST", b.cookie, { content: "hi" })).data.post;
+	await call(`/posts/${post.id}/like`, "PUT", a.cookie);
+	await call(`/posts/${post.id}/comments`, "POST", a.cookie, { content: "yo" });
+	const list = (await call("/notifications", "GET", b.cookie)).data.notifications;
+	expect(list.map((n: any) => n.type).sort()).toEqual(["comment", "follow"]);
+});
+
+test("blocking hides each side from the other and mute hides from the feed", async () => {
+	const a = await signUp("a");
+	const b = await signUp("b");
+	const post = (await call("/posts", "POST", b.cookie, { content: "hi" })).data.post;
+
+	await call(`/users/${b.username}/mute`, "PUT", a.cookie);
+	expect((await call("/posts", "GET", a.cookie)).data.posts).toHaveLength(0);
+	await call(`/users/${b.username}/mute`, "DELETE", a.cookie);
+
+	await call(`/users/${b.username}/block`, "PUT", a.cookie);
+	expect((await call(`/posts/${post.id}`, "GET", a.cookie)).status).toBe(404);
+	expect((await call(`/users/${a.username}`, "GET", b.cookie)).status).toBe(404);
+	expect((await call(`/users/${a.username}/follow`, "PUT", b.cookie)).status).toBe(404);
+	expect((await call(`/users/${b.username}`, "GET", a.cookie)).data.user.isBlocked).toBe(true);
+});
+
+test("bookmarks, reports and moderation", async () => {
+	const a = await signUp("a");
+	const b = await signUp("b");
+	const post = (await call("/posts", "POST", b.cookie, { content: "hi" })).data.post;
+
+	await call(`/posts/${post.id}/bookmark`, "PUT", a.cookie);
+	expect((await call("/posts?scope=bookmarks", "GET", a.cookie)).data.posts).toHaveLength(1);
+
+	await call(`/posts/${post.id}/report`, "POST", a.cookie, { reason: "spam" });
+	await call(`/posts/${post.id}/report`, "POST", a.cookie, { reason: "spam" });
+	expect((await call("/moderation/reports", "GET", a.cookie)).status).toBe(403);
+
+	await env.DB.prepare("UPDATE auth_users SET is_admin = 1 WHERE username = ?").bind(a.username).run();
+	const reports = (await call("/moderation/reports", "GET", a.cookie)).data.reports;
+	expect(reports).toHaveLength(1);
+	await call(`/moderation/reports/${reports[0].id}`, "POST", a.cookie, { action: "hide" });
+	expect((await call(`/posts/${post.id}`, "GET", b.cookie)).status).toBe(404);
+});
+
+test("rate limits and repeat posts", async () => {
+	const a = await signUp("a");
+	await call("/posts", "POST", a.cookie, { content: "same" });
+	expect((await call("/posts", "POST", a.cookie, { content: "same" })).status).toBe(409);
+
+	env.RATE_LIMITS = "post=2";
+	const limited = await call("/posts", "POST", a.cookie, { content: "other" });
+	expect(limited.status).toBe(429);
+	expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
 });

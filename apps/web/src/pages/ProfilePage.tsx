@@ -5,9 +5,10 @@ import { FollowButton } from '../components/FollowButton'
 import { PageHeader } from '../components/PageHeader'
 import { PostList } from '../components/PostList'
 import { ErrorNote, Loading } from '../components/Status'
-import { Card } from '../components/ui'
-import { api } from '../lib/api/social.service'
+import { Button, Card } from '../components/ui'
+import { api, type Profile } from '../lib/api/social.service'
 import { useCurrentUser } from '../lib/auth'
+import { useSocialMutation } from '../lib/social.hooks'
 
 export function ProfilePage() {
   const params = useParams()
@@ -39,7 +40,10 @@ export function ProfilePage() {
                 Edit profile
               </Link>
             ) : (
-              <FollowButton person={person} />
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Restrictions person={person} />
+                {person.isBlocked ? null : <FollowButton person={person} />}
+              </div>
             )}
           </div>
           {person.bio ? <p className="max-w-2xl text-sm leading-6 text-slate-700">{person.bio}</p> : null}
@@ -62,5 +66,37 @@ export function ProfilePage() {
         <PostList filter={{ author: person.username }} empty="No posts yet." />
       </div>
     </section>
+  )
+}
+
+function Restrictions({ person }: { person: Profile }) {
+  const change = useSocialMutation(({ kind, on }: { kind: 'block' | 'mute'; on: boolean }) =>
+    api.setRestriction(person.username, kind, on),
+  )
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={change.isPending}
+        onClick={() => change.mutate({ kind: 'mute', on: !person.isMuted })}
+      >
+        {person.isMuted ? 'Unmute' : 'Mute'}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={change.isPending}
+        onClick={() => {
+          if (person.isBlocked || window.confirm(`Block @${person.username}?`)) {
+            change.mutate({ kind: 'block', on: !person.isBlocked })
+          }
+        }}
+      >
+        {person.isBlocked ? 'Unblock' : 'Block'}
+      </Button>
+      <ErrorNote error={change.error} />
+    </>
   )
 }
