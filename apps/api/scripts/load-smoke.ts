@@ -1,3 +1,5 @@
+export {};
+
 const baseUrl = (Bun.env.SOCIAL_WEB_API_URL ?? "http://127.0.0.1:8787").replace(/\/$/, "");
 const requests = Math.max(1, Math.min(5000, Number(Bun.env.LOAD_REQUESTS ?? 200) || 200));
 const concurrency = Math.max(1, Math.min(100, Number(Bun.env.LOAD_CONCURRENCY ?? 10) || 10));

@@ -316,9 +316,9 @@ test("queue consumer delivers notifications, activity events and feed fan-out id
   const follower = await signUp("queue_follower");
   const author = await signUp("queue_author");
   const actor = await env.DB.prepare("SELECT id FROM auth_users WHERE username = ?")
-    .bind(follower.username).first<{ id: string }>();
+    .bind(follower.username).first() as { id: string } | null;
   const recipient = await env.DB.prepare("SELECT id FROM auth_users WHERE username = ?")
-    .bind(author.username).first<{ id: string }>();
+    .bind(author.username).first() as { id: string } | null;
   const post = (await call("/posts", "POST", author.cookie, { content: "queued fanout post" })).data.post;
 
   await env.DB.prepare("INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)")
@@ -362,7 +362,7 @@ test("queue consumer delivers notifications, activity events and feed fan-out id
   expect((await call("/notifications", "GET", author.cookie)).data.notifications.filter((n: any) => n.id === notificationId)).toHaveLength(1);
   expect((await call("/posts?scope=feed", "GET", follower.cookie)).data.posts.map((item: any) => item.id)).toContain(post.id);
   const activities = await env.DB.prepare("SELECT COUNT(*) AS count FROM activity_events WHERE event_type = 'test.queue'")
-    .first<{ count: number }>();
+    .first() as { count: number } | null;
   expect(activities?.count).toBe(1);
 });
 
