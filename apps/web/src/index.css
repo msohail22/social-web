@@ -1,1 +1,102 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap');
 @import "tailwindcss";
+
+/* Dark theme: the grey scale is flipped, so existing slate classes read correctly on black. */
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+
+  --color-slate-50: #08080a;
+  --color-slate-100: #17171b;
+  --color-slate-200: #27272d;
+  --color-slate-300: #3a3a42;
+  --color-slate-400: #777781;
+  --color-slate-500: #94949e;
+  --color-slate-600: #b4b4bd;
+  --color-slate-700: #cfcfd6;
+  --color-slate-800: #e3e3e8;
+  --color-slate-900: #efeff2;
+  --color-slate-950: #fafafa;
+
+  --color-blue-50: #1d1832;
+  --color-blue-100: #2e2650;
+  --color-blue-300: #8b74f5;
+  --color-blue-500: #9b86ff;
+  --color-blue-600: #6d4aea;
+  --color-blue-700: #a995ff;
+  --color-blue-800: #c4b5fd;
+
+  --color-red-50: #2a1114;
+  --color-red-200: #5a2229;
+  --color-red-700: #ff9aa2;
+  --color-emerald-50: #0e241b;
+  --color-emerald-200: #1f4a38;
+  --color-emerald-900: #9ee6c4;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: radial-gradient(70rem 40rem at 50% -10rem, #1b1830, transparent) fixed, #08080a;
+}
+
+/* Pages paint their own flat background; let the glow show through. */
+#root > div,
+#root main {
+  background-color: transparent;
+}
+
+/* Glossy black glass for cards, menus and fields. */
+.bg-white {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015) 45%), rgb(14 14 17 / 0.82);
+  border-color: rgb(255 255 255 / 0.09);
+  backdrop-filter: blur(18px);
+}
+
+a.bg-white:hover,
+button.bg-white:hover {
+  background-color: #222228;
+}
+
+.shadow-sm {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 18px 40px -18px rgb(0 0 0 / 0.9);
+}
+
+.rounded-lg {
+  border-radius: 1.25rem;
+}
+
+.rounded-md {
+  border-radius: 0.75rem;
+}
+
+.bg-slate-100\/70 {
+  background: transparent;
+}
+
+/* Avatars used near-black, which is now the text colour. */
+.bg-slate-950,
+.bg-slate-900 {
+  background: linear-gradient(145deg, #3b3b45, #16161a);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+
+/* Large, light page titles. */
+h1 {
+  font-size: clamp(2.5rem, 6vw, 4rem) !important;
+  font-weight: 300 !important;
+  line-height: 1.05;
+  letter-spacing: -0.035em !important;
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 0.75rem;
+  background: #1c1c21;
+  color: #efeff2;
+  cursor: pointer;
+}

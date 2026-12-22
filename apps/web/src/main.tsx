@@ -8,7 +8,7 @@ import App from './App.tsx'
 const queryClient = new QueryClient()
 
 document.documentElement.classList.add('bg-slate-50')
-document.body.className = 'm-0 bg-slate-50'
+document.body.className = 'm-0'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
