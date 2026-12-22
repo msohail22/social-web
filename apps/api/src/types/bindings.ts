@@ -4,6 +4,9 @@ export type Bindings = {
 	DB: D1Database;
 	/** Comma-separated origins allowed to call the API from another origin. */
 	ALLOWED_ORIGINS?: string;
+	RATE_LIMITS?: string;
+	/** Comma-separated words or phrases that may not be posted. */
+	BLOCKED_TERMS?: string;
 };
 
 export type AppEnv = {

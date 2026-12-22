@@ -11,6 +11,7 @@ export type Post = {
   likeCount: number
   commentCount: number
   likedByMe: boolean
+  bookmarkedByMe: boolean
 }
 
 export type Comment = { id: string; content: string; createdAt: string; author: Author }
@@ -25,11 +26,24 @@ export type Profile = {
   isFollowing: boolean
   isMe: boolean
   mutualCount: number
+  isBlocked: boolean
+  isMuted: boolean
 }
+
+export type Notification = {
+  id: string
+  type: 'like' | 'comment' | 'follow'
+  postId: string | null
+  createdAt: string
+  read: boolean
+  actor: Author
+}
+export type Preferences = { likes: boolean; comments: boolean; follows: boolean }
+export type Report = { id: string; reason: string; createdAt: string; postId: string; content: string; author: string }
 
 export type PostPage = { posts: Post[]; nextCursor: string | null }
 export type UserPage = { users: Profile[]; nextOffset: number | null }
-export type PostFilter = { scope?: 'feed'; author?: string; q?: string }
+export type PostFilter = { scope?: 'feed' | 'bookmarks'; author?: string; q?: string }
 
 function send<T>(path: string, method: string, body?: unknown) {
   return apiRequest<T>(path, {
@@ -43,6 +57,18 @@ const user = (username: string) => `/users/${encodeURIComponent(username)}`
 const post = (id: string) => `/posts/${encodeURIComponent(id)}`
 
 export const api = {
+  setBookmark: (id: string, saved: boolean) =>
+    send<{ post: Post }>(`${post(id)}/bookmark`, saved ? 'PUT' : 'DELETE'),
+  report: (id: string, reason: string) => send<{ ok: true }>(`${post(id)}/report`, 'POST', { reason }),
+  setRestriction: (username: string, kind: 'block' | 'mute', on: boolean) =>
+    send<{ user: Profile }>(`${user(username)}/${kind}`, on ? 'PUT' : 'DELETE'),
+  notifications: () => apiRequest<{ notifications: Notification[] }>('/notifications'),
+  markNotificationsRead: () => send<{ ok: true }>('/notifications/read', 'POST'),
+  preferences: () => apiRequest<Preferences>('/notifications/preferences'),
+  savePreferences: (value: Preferences) => send<Preferences>('/notifications/preferences', 'PUT', value),
+  reports: () => apiRequest<{ reports: Report[] }>('/moderation/reports'),
+  resolveReport: (id: string, action: 'hide' | 'dismiss') =>
+    send<{ ok: true }>(`/moderation/reports/${encodeURIComponent(id)}`, 'POST', { action }),
   posts: (filter: PostFilter, cursor: string) =>
     apiRequest<PostPage>(`/posts?${new URLSearchParams({ ...filter, cursor })}`),
   post: (id: string) => apiRequest<{ post: Post }>(post(id)),

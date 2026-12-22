@@ -21,6 +21,16 @@ bun run dev
 
 Open http://localhost:5173. The web worker forwards `/api/*` to the API worker through a service binding, so no environment variables are needed.
 
+## Moderators and limits
+
+Make someone a moderator, from `apps/api`:
+
+```bash
+bunx wrangler d1 execute social-web-api --local --command "UPDATE auth_users SET is_admin = 1 WHERE email = 'you@example.com'"
+```
+
+Optional API variables: `RATE_LIMITS` (per minute, for example `post=20,like=100`) and `BLOCKED_TERMS` (comma-separated).
+
 ## Checks
 
 - API: `bun run typecheck` and `bun test`

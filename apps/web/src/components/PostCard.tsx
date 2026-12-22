@@ -2,12 +2,18 @@ import { Link } from 'react-router-dom'
 import { api, type Post } from '../lib/api/social.service'
 import { timeAgo } from '../lib/format'
 import { useSocialMutation } from '../lib/social.hooks'
+import { useCurrentUser } from '../lib/auth'
 import { Avatar } from './Avatar'
+import { ErrorNote } from './Status'
 import { Button, Card } from './ui'
 
 export function PostCard({ post }: { post: Post }) {
   const like = useSocialMutation((liked: boolean) => api.setLike(post.id, liked))
   const liked = like.isPending ? like.variables : post.likedByMe
+  const bookmark = useSocialMutation((saved: boolean) => api.setBookmark(post.id, saved))
+  const report = useSocialMutation((reason: string) => api.report(post.id, reason))
+  const currentUser = useCurrentUser().data?.user
+  const saved = bookmark.isPending ? bookmark.variables : post.bookmarkedByMe
   const likeCount = post.likeCount + Number(liked) - Number(post.likedByMe)
 
   return (
@@ -58,6 +64,30 @@ export function PostCard({ post }: { post: Post }) {
         >
           Comments {post.commentCount}
         </Link>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={saved}
+          disabled={bookmark.isPending}
+          onClick={() => bookmark.mutate(!post.bookmarkedByMe)}
+        >
+          {saved ? 'Saved' : 'Save'}
+        </Button>
+        {currentUser && currentUser.username !== post.author.username ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            disabled={report.isPending || report.isSuccess}
+            onClick={() => {
+              const reason = window.prompt('Why are you reporting this post?')?.trim()
+              if (reason) report.mutate(reason.slice(0, 200))
+            }}
+          >
+            {report.isSuccess ? 'Reported' : 'Report'}
+          </Button>
+        ) : null}
+        <ErrorNote error={bookmark.error ?? report.error} />
         {like.isError ? (
           <span role="alert" className="text-xs text-red-700">
             Could not update like

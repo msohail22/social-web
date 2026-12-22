@@ -7,6 +7,7 @@ export type AuthUser = {
   email: string
   bio: string
   createdAt: string
+  isAdmin: boolean
 }
 
 export type AuthResponse = {

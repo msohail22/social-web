@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware";
+import { notBlocked, notify } from "../services/social";
 import type { AppEnv } from "../types/bindings";
 import { likePattern, PAGE_SIZE, readJson } from "./helpers";
 
@@ -13,10 +14,12 @@ type UserRow = {
 	posts: number;
 	is_following: number;
 	mutuals: number;
+	is_blocked: number;
+	is_muted: number;
 };
 
 // Public profile fields only: email and password columns never leave the database here.
-// The first two bound parameters are always the viewer's id.
+// The first four bound parameters are always the viewer's id.
 const SELECT_USERS = `
 	SELECT u.id, u.name, u.username, u.bio,
 		(SELECT COUNT(*) FROM follows f WHERE f.following_id = u.id) AS followers,
@@ -24,7 +27,9 @@ const SELECT_USERS = `
 		(SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id) AS posts,
 		EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ? AND f.following_id = u.id) AS is_following,
 		(SELECT COUNT(*) FROM follows mine JOIN follows theirs ON theirs.follower_id = mine.following_id
-			WHERE mine.follower_id = ? AND theirs.following_id = u.id) AS mutuals
+			WHERE mine.follower_id = ? AND theirs.following_id = u.id) AS mutuals,
+		EXISTS (SELECT 1 FROM blocks x WHERE x.user_id = ? AND x.target_id = u.id) AS is_blocked,
+		EXISTS (SELECT 1 FROM mutes y WHERE y.user_id = ? AND y.target_id = u.id) AS is_muted
 	FROM auth_users u
 `;
 
@@ -38,20 +43,26 @@ const toProfile = (row: UserRow, viewerId: string) => ({
 	isFollowing: Boolean(row.is_following),
 	isMe: row.id === viewerId,
 	mutualCount: row.mutuals,
+	isBlocked: Boolean(row.is_blocked),
+	isMuted: Boolean(row.is_muted),
 });
 
 const listUsers = async (db: D1Database, viewerId: string, clause: string, ...params: (string | number)[]) => {
 	const { results } = await db
 		.prepare(`${SELECT_USERS} ${clause}`)
-		.bind(viewerId, viewerId, ...params)
+		.bind(viewerId, viewerId, viewerId, viewerId, ...params)
 		.all<UserRow>();
 	return results.map((row) => toProfile(row, viewerId));
 };
 
 const findUser = async (db: D1Database, viewerId: string, username: string) => {
 	const row = await db
-		.prepare(`${SELECT_USERS} WHERE u.username = ?`)
-		.bind(viewerId, viewerId, username)
+		// People who blocked the viewer look like they do not exist.
+		.prepare(
+			`${SELECT_USERS} WHERE u.username = ?
+			 AND NOT EXISTS (SELECT 1 FROM blocks z WHERE z.user_id = u.id AND z.target_id = ?)`,
+		)
+		.bind(viewerId, viewerId, viewerId, viewerId, username, viewerId)
 		.first<UserRow>();
 	return row ? { id: row.id, profile: toProfile(row, viewerId) } : null;
 };
@@ -67,9 +78,11 @@ userRoutes.get("/", async (c) => {
 	const users = await listUsers(
 		c.env.DB,
 		c.get("user")!.id,
-		`WHERE u.name LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\' ORDER BY u.username LIMIT ${PAGE_SIZE}`,
+		`WHERE (u.name LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\') AND ${notBlocked("u.id")} ORDER BY u.username LIMIT ${PAGE_SIZE}`,
 		likePattern(query),
 		likePattern(query),
+		c.get("user")!.id,
+		c.get("user")!.id,
 	);
 	return c.json({ users });
 });
@@ -81,7 +94,10 @@ userRoutes.get("/suggestions", async (c) => {
 		c.env.DB,
 		viewerId,
 		`WHERE u.id <> ? AND u.id NOT IN (SELECT following_id FROM follows WHERE follower_id = ?)
+		 AND ${notBlocked("u.id")}
 		 ORDER BY mutuals DESC, followers DESC, u.username LIMIT 5`,
+		viewerId,
+		viewerId,
 		viewerId,
 		viewerId,
 	);
@@ -128,9 +144,11 @@ userRoutes.on(["PUT", "DELETE"], "/:username/follow", async (c) => {
 	if (found.id === viewerId) return c.json({ error: "You cannot follow yourself." }, 400);
 
 	if (c.req.method === "PUT") {
+		if (found.profile.isBlocked) return c.json({ error: "Unblock this person first." }, 409);
 		await c.env.DB.prepare("INSERT OR IGNORE INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)")
 			.bind(viewerId, found.id, new Date().toISOString())
 			.run();
+		await notify(c.env.DB, "follow", viewerId, found.id);
 	} else {
 		await c.env.DB.prepare("DELETE FROM follows WHERE follower_id = ? AND following_id = ?")
 			.bind(viewerId, found.id)
@@ -139,6 +157,36 @@ userRoutes.on(["PUT", "DELETE"], "/:username/follow", async (c) => {
 
 	return c.json({ user: (await findUser(c.env.DB, viewerId, username))!.profile });
 });
+
+for (const [action, table] of [["block", "blocks"], ["mute", "mutes"]] as const) {
+	userRoutes.on(["PUT", "DELETE"], `/:username/${action}`, async (c) => {
+		const viewerId = c.get("user")!.id;
+		const username = c.req.param("username") ?? "";
+		const found = await findUser(c.env.DB, viewerId, username);
+
+		if (!found) return c.json({ error: "User not found." }, 404);
+		if (found.id === viewerId) return c.json({ error: `You cannot ${action} yourself.` }, 400);
+
+		if (c.req.method === "PUT") {
+			await c.env.DB.prepare(`INSERT OR IGNORE INTO ${table} (user_id, target_id) VALUES (?, ?)`)
+				.bind(viewerId, found.id)
+				.run();
+			if (action === "block") {
+				await c.env.DB.prepare(
+					"DELETE FROM follows WHERE (follower_id = ? AND following_id = ?) OR (follower_id = ? AND following_id = ?)",
+				)
+					.bind(viewerId, found.id, found.id, viewerId)
+					.run();
+			}
+		} else {
+			await c.env.DB.prepare(`DELETE FROM ${table} WHERE user_id = ? AND target_id = ?`)
+				.bind(viewerId, found.id)
+				.run();
+		}
+
+		return c.json({ user: (await findUser(c.env.DB, viewerId, username))!.profile });
+	});
+}
 
 for (const kind of ["followers", "following"] as const) {
 	userRoutes.get(`/:username/${kind}`, async (c) => {
@@ -152,9 +200,11 @@ for (const kind of ["followers", "following"] as const) {
 		const users = await listUsers(
 			c.env.DB,
 			viewerId,
-			`WHERE u.id IN (SELECT ${other} FROM follows WHERE ${match} = ?)
+			`WHERE u.id IN (SELECT ${other} FROM follows WHERE ${match} = ?) AND ${notBlocked("u.id")}
 			 ORDER BY u.username LIMIT ${PAGE_SIZE + 1} OFFSET ?`,
 			found.id,
+			viewerId,
+			viewerId,
 			offset,
 		);
 
