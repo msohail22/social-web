@@ -123,7 +123,7 @@ postRoutes.get("/", async (c) => {
 		where.push("EXISTS (SELECT 1 FROM search_documents_fts WHERE search_documents_fts MATCH ? AND target_type = 'post' AND target_id = p.id)");
 		const fts = toFtsQuery(query.replace(/^#/, ""));
 		if (fts) params.push(fts);
-		else where.pop();
+		else where.push("0 = 1");
 	}
 
 	const cursor = decodeCursor(c.req.query("cursor"));
