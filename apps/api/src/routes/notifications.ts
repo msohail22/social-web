@@ -13,7 +13,7 @@ notificationRoutes.get("/", async (c) => {
 	const { results } = await c.env.DB.prepare(
 		`SELECT n.id, n.type, n.post_id, n.created_at, n.read_at, u.name, u.username
 		 FROM notifications n JOIN auth_users u ON u.id = n.actor_id
-		 WHERE n.user_id = ? AND ${notBlocked("n.actor_id")} AND ${notMuted("n.actor_id")}
+		 WHERE n.user_id = ? AND u.profile_hidden = 0 AND ${notBlocked("n.actor_id")} AND ${notMuted("n.actor_id")}
 		 ORDER BY n.created_at DESC LIMIT 50`,
 	)
 		.bind(viewerId, viewerId, viewerId, viewerId)

@@ -23,7 +23,6 @@ export function useCurrentUser() {
 
 export function useLogin() {
   const queryClient = useQueryClient()
-
   return useMutation({
     mutationFn: (input: LoginInput) => login(input),
     onSuccess: (data: AuthResponse) => {
@@ -35,7 +34,6 @@ export function useLogin() {
 
 export function useRegister() {
   const queryClient = useQueryClient()
-
   return useMutation({
     mutationFn: (input: RegisterInput) => register(input),
     onSuccess: (data: AuthResponse) => {
@@ -47,7 +45,6 @@ export function useRegister() {
 
 export function useLogout() {
   const queryClient = useQueryClient()
-
   return useMutation({
     mutationFn: logout,
     onSuccess: () => {

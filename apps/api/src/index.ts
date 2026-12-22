@@ -12,7 +12,7 @@ import { postRoutes } from "./routes/posts";
 import { userRoutes } from "./routes/users";
 import type { AppEnv } from "./types/bindings";
 
-const app = new Hono<AppEnv>();
+export const app = new Hono<AppEnv>();
 
 app.use(
 	"*",

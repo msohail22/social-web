@@ -28,7 +28,7 @@ type PostRow = {
 const SELECT_POSTS = `
 	SELECT p.id, p.author_id, p.content, p.tags, p.created_at, u.name, u.username,
 		(SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS likes,
-		(SELECT COUNT(*) FROM comments m WHERE m.post_id = p.id) AS comments,
+		(SELECT COUNT(*) FROM comments m WHERE m.post_id = p.id AND m.hidden = 0) AS comments,
 		EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked,
 		EXISTS (SELECT 1 FROM bookmarks k WHERE k.post_id = p.id AND k.user_id = ?) AS bookmarked,
 		(SELECT json_group_array(id) FROM (SELECT id FROM media WHERE post_id = p.id ORDER BY position)) AS images
@@ -51,7 +51,7 @@ const toPost = (row: PostRow) => ({
 /** A post the viewer may see: not hidden by a moderator and no block in either direction. */
 const findRow = (db: D1Database, viewerId: string, postId: string) =>
 	db
-		.prepare(`${SELECT_POSTS} WHERE p.id = ? AND p.hidden = 0 AND ${notBlocked("p.author_id")}`)
+		.prepare(`${SELECT_POSTS} WHERE p.id = ? AND p.hidden = 0 AND u.profile_hidden = 0 AND ${notBlocked("p.author_id")}`)
 		.bind(viewerId, viewerId, postId, viewerId, viewerId)
 		.first<PostRow>();
 
@@ -83,7 +83,7 @@ postRoutes.use("*", requireAuth);
 /** scope=feed is ranked (see services/feed.ts). Everything else is newest first. */
 postRoutes.get("/", async (c) => {
 	const viewerId = c.get("user")!.id;
-	const where: string[] = ["p.hidden = 0", notBlocked("p.author_id")];
+	const where: string[] = ["p.hidden = 0", "u.profile_hidden = 0", notBlocked("p.author_id")];
 	const params: string[] = [viewerId, viewerId, viewerId, viewerId];
 
 	// Muted people still show on their own profile.
@@ -196,7 +196,7 @@ postRoutes.on(["PUT", "DELETE"], "/:postId/like", async (c) => {
 			? "INSERT OR IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)"
 			: "DELETE FROM post_likes WHERE post_id = ? AND user_id = ?";
 	await c.env.DB.prepare(sql).bind(postId, viewerId).run();
-	if (c.req.method === "PUT") await notify(c.env.DB, "like", viewerId, row.author_id, postId);
+	if (c.req.method === "PUT") await notify(c.env.DB, "like", viewerId, row.author_id, postId, c.env.NOTIFICATION_QUEUE);
 
 	return c.json({ post: await findPost(c.env.DB, viewerId, postId) });
 });
@@ -238,7 +238,7 @@ postRoutes.get("/:postId/comments", async (c) => {
 	const { results } = await c.env.DB.prepare(
 		`SELECT m.id, m.content, m.created_at, u.name, u.username
 		 FROM comments m JOIN auth_users u ON u.id = m.author_id
-		 WHERE m.post_id = ? AND ${notBlocked("m.author_id")} AND ${notMuted("m.author_id")} ORDER BY m.created_at, m.id LIMIT 200`,
+		 WHERE m.post_id = ? AND m.hidden = 0 AND u.profile_hidden = 0 AND ${notBlocked("m.author_id")} AND ${notMuted("m.author_id")} ORDER BY m.created_at, m.id LIMIT 200`,
 	)
 		.bind(c.req.param("postId"), viewerId, viewerId, viewerId)
 		.all<{ id: string; content: string; created_at: string; name: string; username: string }>();
@@ -280,7 +280,7 @@ postRoutes.post("/:postId/comments", async (c) => {
 		.bind(comment.id, postId, viewer.id, content, comment.createdAt)
 		.run();
 
-	await notify(c.env.DB, "comment", viewer.id, row.author_id, postId);
+	await notify(c.env.DB, "comment", viewer.id, row.author_id, postId, c.env.NOTIFICATION_QUEUE);
 	if (verdict.action === "flag") await flag(c.env.DB, postId, verdict.reason).catch(() => {});
 
 	return c.json({ comment }, 201);

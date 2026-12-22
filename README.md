@@ -33,7 +33,20 @@ Optional API variables: `RATE_LIMITS` (per minute, for example `post=20,like=100
 
 ## Images and feed
 
-Images are stored in R2 and saved feed order in KV. `bun run dev` simulates both locally. Before deploying, run `bunx wrangler r2 bucket create social-web-media` and `bunx wrangler kv namespace create FEED_CACHE`, then put the namespace id in `apps/api/wrangler.jsonc`.
+Images are stored in R2, small feed thumbnails are uploaded separately, and ranked feed snapshots are stored in KV. Unattached uploads are deleted after 24 hours by the hourly scheduled handler.
+
+Before deploying, create the Cloudflare resources:
+
+```bash
+bunx wrangler r2 bucket create social-web-media
+bunx wrangler kv namespace create FEED_CACHE
+bunx wrangler queues create social-web-notifications
+bunx wrangler queues create social-web-notifications-dlq
+```
+
+Put the real KV namespace id and D1 database id in `apps/api/wrangler.jsonc`. Notification events are sent through the Queue when the binding exists; local tests and environments without it use the same idempotent D1 delivery function synchronously.
+
+Direct messages are stored in D1 and refresh by polling; they are not realtime yet.
 
 ## Checks
 

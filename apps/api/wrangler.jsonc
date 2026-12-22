@@ -20,6 +20,11 @@
 	],
 	"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "social-web-media" }],
 	"kv_namespaces": [{ "binding": "FEED_CACHE", "id": "local-feed-cache" }],
+	"queues": {
+		"producers": [{ "binding": "NOTIFICATION_QUEUE", "queue": "social-web-notifications" }],
+		"consumers": [{ "queue": "social-web-notifications", "max_batch_size": 10, "max_retries": 5, "dead_letter_queue": "social-web-notifications-dlq" }]
+	},
+	"triggers": { "crons": ["0 * * * *"] },
 	"d1_databases": [
 		{
 			"binding": "DB",

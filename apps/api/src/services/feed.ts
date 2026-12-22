@@ -17,6 +17,7 @@ const rankFeed = async (db: D1Database, viewerId: string): Promise<string[]> => 
 		.prepare(
 			`SELECT p.id FROM posts p
 			 WHERE p.hidden = 0
+				AND EXISTS (SELECT 1 FROM auth_users profile WHERE profile.id = p.author_id AND profile.profile_hidden = 0)
 				AND (p.author_id = ? OR p.author_id IN (SELECT following_id FROM follows WHERE follower_id = ?))
 				AND ${notBlocked("p.author_id")} AND ${notMuted("p.author_id")}
 			 ORDER BY ${SCORE} DESC, p.id DESC LIMIT ${MAX_FEED_POSTS}`,
