@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware";
 import { notBlocked } from "../services/social";
+import { publishConversationEvent } from "../services/realtime";
+import { recordActivity } from "../services/activity";
 import type { AppEnv } from "../types/bindings";
 import { readJson } from "./helpers";
 
@@ -138,6 +140,8 @@ messageRoutes.post("/:id", async (c) => {
     "INSERT INTO messages (id, conversation_id, sender_id, body, created_at) VALUES (?, ?, ?, ?, ?)",
   ).bind(message.id, id, viewerId, messageBody, createdAt).run();
   await c.env.DB.prepare("UPDATE conversations SET updated_at = ? WHERE id = ?").bind(createdAt, id).run();
+  await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "message.sent", id);
+  await publishConversationEvent(c.env, { type: "message.created", conversationId: id, occurredAt: createdAt, data: { messageId: message.id } });
 
   return c.json({
     message: {

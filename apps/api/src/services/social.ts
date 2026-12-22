@@ -1,4 +1,6 @@
-import { deliverNotification, type NotificationQueue } from "./notifications";
+import type { AppQueue } from "./jobs";
+import type { NotificationJob } from "./notifications";
+import { deliverNotification } from "./notifications";
 
 /** SQL condition that is true when neither side has blocked the other. Binds the viewer id twice. */
 export const notBlocked = (userColumn: string): string =>
@@ -9,31 +11,29 @@ export const notBlocked = (userColumn: string): string =>
 export const notMuted = (userColumn: string): string =>
   `NOT EXISTS (SELECT 1 FROM mutes mu WHERE mu.user_id = ? AND mu.target_id = ${userColumn})`;
 
-const PREFERENCE = { like: "notify_likes", comment: "notify_comments", follow: "notify_follows" } as const;
-
-/** Queue when configured; keep the local/test fallback synchronous and use the same idempotent delivery code. */
 export const notify = async (
   db: D1Database,
-  type: keyof typeof PREFERENCE,
+  type: NotificationJob["type"],
   actorId: string,
   userId: string,
   postId: string | null = null,
-  queue?: NotificationQueue,
+  queue?: AppQueue,
 ): Promise<void> => {
   if (actorId === userId) return;
-
-  const job = {
-    id: crypto.randomUUID(),
-    userId,
-    actorId,
-    type,
-    postId,
-    createdAt: new Date().toISOString(),
+  const payload: NotificationJob = {
+    id: crypto.randomUUID(), userId, actorId, type, postId, createdAt: new Date().toISOString(),
   };
-
   if (queue) {
-    await queue.send(job);
-    return;
+    try {
+      await queue.send({ type: "notification", payload });
+      return;
+    } catch (error) {
+      console.error(JSON.stringify({
+        level: "error",
+        event: "queue.notification_send_failed",
+        message: error instanceof Error ? error.message : "Unknown error",
+      }));
+    }
   }
-  await deliverNotification(db, job);
+  await deliverNotification(db, payload);
 };

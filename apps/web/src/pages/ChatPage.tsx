@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Avatar } from '../components/Avatar'
@@ -8,10 +8,22 @@ import { Button, Card, Input } from '../components/ui'
 import { api } from '../lib/api/social.service'
 import { timeAgo } from '../lib/format'
 import { useSocialMutation } from '../lib/social.hooks'
+import { useRealtimeSocket } from '../lib/realtime'
 
 export function ChatPage() {
   const { chatId = '' } = useParams()
   const [draft, setDraft] = useState('')
+  const queryClient = useQueryClient()
+  const realtime = useRealtimeSocket(
+    `/api/v1/realtime/conversations/${encodeURIComponent(chatId)}`,
+    (event) => {
+      const payload = event as { type?: string }
+      if (payload.type === 'message.created') {
+        void queryClient.invalidateQueries({ queryKey: ['social', 'messages', chatId] })
+        void queryClient.invalidateQueries({ queryKey: ['social', 'messages'] })
+      }
+    },
+  )
   const bottom = useRef<HTMLDivElement>(null)
   const query = useQuery({
     queryKey: ['social', 'messages', chatId],
@@ -88,7 +100,7 @@ export function ChatPage() {
             Send
           </Button>
         </form>
-        <p className="text-xs text-slate-500">Messages refresh automatically every few seconds.</p>
+        <p className="text-xs text-slate-500" role="status">Realtime: {realtime}</p>
       </Card>
     </section>
   )

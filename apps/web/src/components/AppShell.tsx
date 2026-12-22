@@ -22,7 +22,7 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 
 export function AppShell() {
   const isAdmin = useCurrentUser().data?.user?.isAdmin
-  const items = isAdmin ? [...navItems, { label: 'Moderation', to: '/moderation' }] : navItems
+  const items = isAdmin ? [...navItems, { label: 'Moderation', to: '/moderation' }, { label: 'Analytics', to: '/analytics' }] : navItems
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-950">

@@ -27,6 +27,11 @@ export type Conversation = {
 export type Message = {
   id: string; body: string; createdAt: string; mine: boolean; author: Author
 }
+export type AnalyticsOverview = {
+  range: { from: string; to: string; days: number }
+  totals: { newUsers: number; posts: number; follows: number; likes: number; comments: number; activeUsers: number }
+  daily: Array<{ day: string; users: number; posts: number; follows: number; likes: number; comments: number }>
+}
 
 export const imageUrl = (id: string, thumbnail = false) =>
   `${API_BASE_URL}/media/${encodeURIComponent(id)}${thumbnail ? '?variant=thumbnail' : ''}`
@@ -87,7 +92,7 @@ export const api = {
   profile: (username: string) => apiRequest<{ user: Profile }>(user(username)),
   updateProfile: (input: { name: string; username: string; bio: string }) =>
     send<{ user: Profile }>('/users/me', 'PATCH', input),
-  searchUsers: (q: string) => apiRequest<{ users: Profile[] }>(`/users?${new URLSearchParams({ q })}`),
+  searchUsers: (q: string, cursor = '') => apiRequest<{ users: Profile[]; nextCursor: string | null }>(`/users?${new URLSearchParams({ q, cursor })}`),
   suggestions: () => apiRequest<{ users: Profile[] }>('/users/suggestions'),
   connections: (username: string, kind: 'followers' | 'following', offset: number) =>
     apiRequest<UserPage>(`${user(username)}/${kind}?offset=${offset}`),
@@ -96,4 +101,5 @@ export const api = {
   startConversation: (username: string) => send<{ conversation: { id: string; user: Author } }>(`/messages/with/${encodeURIComponent(username)}`, 'POST'),
   conversation: (id: string) => apiRequest<{ conversation: { id: string; user: Author }; messages: Message[] }>(`/messages/${encodeURIComponent(id)}`),
   sendMessage: (id: string, body: string) => send<{ message: Message }>(`/messages/${encodeURIComponent(id)}`, 'POST', { body }),
+  analytics: (days: 7 | 30 | 90) => apiRequest<AnalyticsOverview>(`/analytics/overview?days=${days}`),
 }

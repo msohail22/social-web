@@ -20,9 +20,16 @@
 	],
 	"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "social-web-media" }],
 	"kv_namespaces": [{ "binding": "FEED_CACHE", "id": "local-feed-cache" }],
+	"analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "social_web_api" }],
 	"queues": {
-		"producers": [{ "binding": "NOTIFICATION_QUEUE", "queue": "social-web-notifications" }],
-		"consumers": [{ "queue": "social-web-notifications", "max_batch_size": 10, "max_retries": 5, "dead_letter_queue": "social-web-notifications-dlq" }]
+		"producers": [{ "binding": "APP_QUEUE", "queue": "social-web-jobs" }],
+		"consumers": [{ "queue": "social-web-jobs", "max_batch_size": 10, "max_retries": 5, "dead_letter_queue": "social-web-jobs-dlq" }]
+	},
+	"durable_objects": {
+		"bindings": [{ "name": "POST_ROOMS", "class_name": "PostRoom" }]
+	},
+	"exports": {
+		"PostRoom": { "type": "durable-object", "storage": "sqlite" }
 	},
 	"triggers": { "crons": ["0 * * * *"] },
 	"d1_databases": [

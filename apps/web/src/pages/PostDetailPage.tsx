@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
@@ -8,10 +8,23 @@ import { Button, Card, Input } from '../components/ui'
 import { api } from '../lib/api/social.service'
 import { timeAgo } from '../lib/format'
 import { useSocialMutation } from '../lib/social.hooks'
+import { useRealtimeSocket } from '../lib/realtime'
 
 export function PostDetailPage() {
   const { postId = '' } = useParams()
   const [draft, setDraft] = useState('')
+  const queryClient = useQueryClient()
+  const realtime = useRealtimeSocket(
+    `/api/v1/realtime/posts/${encodeURIComponent(postId)}`,
+    (event) => {
+      const payload = event as { type?: string }
+      if (payload.type?.startsWith('post.') || payload.type === 'comment.created') {
+        void queryClient.invalidateQueries({ queryKey: ['social', 'post', postId] })
+        void queryClient.invalidateQueries({ queryKey: ['social', 'comments', postId] })
+        void queryClient.invalidateQueries({ queryKey: ['social', 'posts'] })
+      }
+    },
+  )
   const post = useQuery({ queryKey: ['social', 'post', postId], queryFn: () => api.post(postId) })
   const comments = useQuery({ queryKey: ['social', 'comments', postId], queryFn: () => api.comments(postId) })
   const add = useSocialMutation((content: string) => api.addComment(postId, content))
@@ -29,7 +42,7 @@ export function PostDetailPage() {
 
   return (
     <section>
-      <PageHeader title="Post" description="View the full conversation for this post." />
+      <PageHeader title="Post" description={<span>View the full conversation for this post. <span className="text-xs" role="status">Realtime: {realtime}</span></span>} />
       <div className="grid max-w-3xl gap-4">
         <PostCard post={post.data.post} />
         <Card className="space-y-3">

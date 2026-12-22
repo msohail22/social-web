@@ -1,10 +1,13 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware";
 import { moderate } from "../services/moderation";
-import { feedPage } from "../services/feed";
+import { feedPage, FeedSnapshotExpiredError } from "../services/feed";
 import { notBlocked, notMuted, notify } from "../services/social";
+import { enqueueFeedFanout } from "../services/feed-fanout";
+import { recordActivity } from "../services/activity";
+import { publishPostEvent } from "../services/realtime";
 import type { AppEnv } from "../types/bindings";
-import { decodeCursor, encodeCursor, likePattern, PAGE_SIZE, readJson } from "./helpers";
+import { decodeCursor, encodeCursor, toFtsQuery, PAGE_SIZE, readJson } from "./helpers";
 
 const MAX_POST_LENGTH = 500;
 const MAX_COMMENT_LENGTH = 300;
@@ -27,8 +30,8 @@ type PostRow = {
 // The first two bound parameters are always the viewer's id.
 const SELECT_POSTS = `
 	SELECT p.id, p.author_id, p.content, p.tags, p.created_at, u.name, u.username,
-		(SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS likes,
-		(SELECT COUNT(*) FROM comments m WHERE m.post_id = p.id AND m.hidden = 0) AS comments,
+		p.like_count AS likes,
+		p.comment_count AS comments,
 		EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked,
 		EXISTS (SELECT 1 FROM bookmarks k WHERE k.post_id = p.id AND k.user_id = ?) AS bookmarked,
 		(SELECT json_group_array(id) FROM (SELECT id FROM media WHERE post_id = p.id ORDER BY position)) AS images
@@ -98,10 +101,15 @@ postRoutes.get("/", async (c) => {
 	}
 
 	if (c.req.query("scope") === "feed") {
-		const { ids, nextCursor } = await feedPage(c.env, viewerId, c.req.query("cursor"), PAGE_SIZE);
-		// Visibility is checked again here, in case something changed since the order was saved.
-		const rows = await Promise.all(ids.map((id) => findRow(c.env.DB, viewerId, id)));
-		return c.json({ posts: rows.filter((row) => row !== null).map(toPost), nextCursor });
+		try {
+			const { ids, nextCursor } = await feedPage(c.env, viewerId, c.req.query("cursor"), PAGE_SIZE);
+			// Visibility is checked again here, in case something changed since the order was saved.
+			const rows = await Promise.all(ids.map((id) => findRow(c.env.DB, viewerId, id)));
+			return c.json({ posts: rows.filter((row) => row !== null).map(toPost), nextCursor });
+		} catch (error) {
+			if (error instanceof FeedSnapshotExpiredError) return c.json({ error: error.message, restart: true }, 410);
+			throw error;
+		}
 	}
 
 	const author = c.req.query("author");
@@ -112,8 +120,10 @@ postRoutes.get("/", async (c) => {
 
 	const query = c.req.query("q")?.trim();
 	if (query) {
-		where.push("(p.content LIKE ? ESCAPE '\\' OR p.tags LIKE ? ESCAPE '\\')");
-		params.push(likePattern(query.replace(/^#/, "")), likePattern(query.replace(/^#/, "")));
+		where.push("EXISTS (SELECT 1 FROM search_documents_fts WHERE search_documents_fts MATCH ? AND target_type = 'post' AND target_id = p.id)");
+		const fts = toFtsQuery(query.replace(/^#/, ""));
+		if (fts) params.push(fts);
+		else where.pop();
 	}
 
 	const cursor = decodeCursor(c.req.query("cursor"));
@@ -167,14 +177,17 @@ postRoutes.post("/", async (c) => {
 		.first();
 	if (repeat) return c.json({ error: "You already posted that a few minutes ago." }, 409);
 
+	const createdAt = new Date().toISOString();
 	await c.env.DB.prepare("INSERT INTO posts (id, author_id, content, tags, created_at) VALUES (?, ?, ?, ?, ?)")
-		.bind(id, viewerId, content, JSON.stringify(parseTags(body.tags)), new Date().toISOString())
+		.bind(id, viewerId, content, JSON.stringify(parseTags(body.tags)), createdAt)
 		.run();
 
 	for (const [position, imageId] of imageIds.entries()) {
 		await c.env.DB.prepare("UPDATE media SET post_id = ?, position = ? WHERE id = ?").bind(id, position, imageId).run();
 	}
 	if (verdict.action === "flag") await flag(c.env.DB, id, verdict.reason);
+	await enqueueFeedFanout(c.env.DB, c.env.APP_QUEUE, { postId: id, authorId: viewerId, createdAt });
+	await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "post.created", id);
 
 	return c.json({ post: await findPost(c.env.DB, viewerId, id) }, 201);
 });
@@ -193,12 +206,18 @@ postRoutes.on(["PUT", "DELETE"], "/:postId/like", async (c) => {
 
 	const sql =
 		c.req.method === "PUT"
-			? "INSERT OR IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)"
+			? "INSERT OR IGNORE INTO post_likes (post_id, user_id, created_at) VALUES (?, ?, ?)"
 			: "DELETE FROM post_likes WHERE post_id = ? AND user_id = ?";
-	await c.env.DB.prepare(sql).bind(postId, viewerId).run();
-	if (c.req.method === "PUT") await notify(c.env.DB, "like", viewerId, row.author_id, postId, c.env.NOTIFICATION_QUEUE);
-
-	return c.json({ post: await findPost(c.env.DB, viewerId, postId) });
+	if (c.req.method === "PUT") {
+		await c.env.DB.prepare(sql).bind(postId, viewerId, new Date().toISOString()).run();
+		await notify(c.env.DB, "like", viewerId, row.author_id, postId, c.env.APP_QUEUE);
+		await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "post.liked", postId);
+	} else {
+		await c.env.DB.prepare(sql).bind(postId, viewerId).run();
+	}
+	const updated = await findPost(c.env.DB, viewerId, postId);
+	if (updated) await publishPostEvent(c.env, { type: c.req.method === "PUT" ? "post.liked" : "post.unliked", postId, occurredAt: new Date().toISOString(), data: { likeCount: updated.likeCount } });
+	return c.json({ post: updated });
 });
 
 postRoutes.on(["PUT", "DELETE"], "/:postId/bookmark", async (c) => {
@@ -280,8 +299,11 @@ postRoutes.post("/:postId/comments", async (c) => {
 		.bind(comment.id, postId, viewer.id, content, comment.createdAt)
 		.run();
 
-	await notify(c.env.DB, "comment", viewer.id, row.author_id, postId, c.env.NOTIFICATION_QUEUE);
+	await notify(c.env.DB, "comment", viewer.id, row.author_id, postId, c.env.APP_QUEUE);
+	await recordActivity(c.env.DB, c.env.APP_QUEUE, viewer.id, "comment.created", comment.id);
 	if (verdict.action === "flag") await flag(c.env.DB, postId, verdict.reason).catch(() => {});
+	const updated = await findPost(c.env.DB, viewer.id, postId);
+	if (updated) await publishPostEvent(c.env, { type: "comment.created", postId, occurredAt: new Date().toISOString(), data: { commentCount: updated.commentCount } });
 
 	return c.json({ comment }, 201);
 });

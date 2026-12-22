@@ -1,3 +1,4 @@
+export { AnalyticsPage } from './AnalyticsPage'
 export { BookmarksPage } from './BookmarksPage'
 export { ChatPage } from './ChatPage'
 export { CreatePostPage } from './CreatePostPage'
