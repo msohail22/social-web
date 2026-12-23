@@ -13,7 +13,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 | 4 | R2 media, compression, attachments | Implemented in source | Verify thumbnail generation and retry/DLQ behavior against the live Images/R2 bindings |
 | 5 | User/post search | Implemented with D1 FTS5 | Search relevance tuning/highlights and representative load validation |
 | 6 | Queues and background jobs | Partially implemented | Notification, activity, feed fan-out and media jobs exist; email/webhook dispatch needs provider configuration |
-| 7 | Caching and performance | Partially implemented | Feed snapshots, short-TTL profile cache and trigger-maintained counters exist; cache invalidation tests and query-plan review remain |
+| 7 | Caching and performance | Partially implemented | Feed snapshots, short-TTL profile cache, trigger-maintained counters and targeted indexes exist; cache invalidation tests and production query-plan review remain |
 | 8 | Moderation and safety | Core flows implemented | More advanced spam heuristics and operational moderation policy review remain |
 | 9 | Logging, metrics and analytics | Partially implemented | Structured logs, Analytics Engine points and admin dashboard exist; distributed traces, alert policies and enforceable SLOs remain |
 | 10 | UX, accessibility, E2E/load tests | Partially implemented | API tests and API health smoke exist; automated browser E2E, sustained load tests and human accessibility audit remain |
@@ -24,7 +24,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 - Cookie authentication backed by D1 sessions and password hashes.
 - D1 schema for profiles, follows, posts, comments, likes, bookmarks, blocks, mutes, notifications, reports, media, messages, feed inbox, counters, activity, search documents and FTS5.
 - Profile, follow/unfollow, followers/following and suggestions APIs.
-- Cursor-paginated feed, ranking, KV snapshots and trigger-maintained counters.
+- Cursor-paginated feed, ranking, KV snapshots, trigger-maintained counters and indexes for media order, expiry cleanup and analytics date scans.
 - Post creation/read, likes, comments, bookmarks and profile editing.
 - Private D1 direct messages with unread markers and Durable Object WebSocket events.
 - Post/comment/profile reporting and moderator hide/dismiss actions.

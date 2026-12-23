@@ -466,3 +466,28 @@ test("suggestions return an explicit reason and paginate in ranked order", async
   expect(second.data.users).toHaveLength(1);
   expect(second.data.nextOffset).toBeNull();
 });
+
+
+test("query-performance indexes cover media order, expiry cleanup and analytics scans", async () => {
+  const { results } = await env.DB.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN (?, ?, ?, ?, ?, ?, ?)",
+  ).bind(
+    "idx_media_post_position",
+    "idx_sessions_expires",
+    "idx_rate_limits_window",
+    "idx_auth_users_created",
+    "idx_follows_created",
+    "idx_post_likes_created",
+    "idx_comments_created",
+  ).all() as { results: Array<{ name: string }> };
+
+  expect(results.map((row) => row.name).sort()).toEqual([
+    "idx_auth_users_created",
+    "idx_comments_created",
+    "idx_follows_created",
+    "idx_media_post_position",
+    "idx_post_likes_created",
+    "idx_rate_limits_window",
+    "idx_sessions_expires",
+  ]);
+});

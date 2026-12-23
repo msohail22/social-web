@@ -9,7 +9,7 @@ bun run typecheck
 bun test
 ```
 
-Tests use in-memory SQLite with all migrations and stubs for D1, R2, KV and Images. Coverage includes authentication/session revocation, cross-origin rejection, post validation/pagination, social graph, likes/comments, notifications/preferences, bookmarks, moderation, rate limits, media ownership/signature checks, ranked feed snapshots, FTS search/counter triggers, direct-message privacy/unread state, admin analytics, Queue idempotency and server-side media thumbnail processing (including GIF skip behavior).
+Tests use in-memory SQLite with all migrations and stubs for D1, R2, KV and Images. Coverage includes authentication/session revocation, cross-origin rejection, post validation/pagination, social graph, likes/comments, notifications/preferences, bookmarks, moderation, rate limits, media ownership/signature checks, ranked feed snapshots, FTS search/counter triggers, direct-message privacy/unread state, admin analytics, Queue idempotency and server-side media thumbnail processing (including GIF skip behavior) and migration-level query-performance index coverage.
 
 ## Web automated checks
 

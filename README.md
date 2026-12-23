@@ -88,7 +88,7 @@ cd apps/api
 bun run db:migrate:remote
 ```
 
-The migration history covers authentication, core social tables, safety/moderation, R2 media, direct messages, denormalized counters, feed inbox, activity, search documents, FTS5 and media thumbnail processing state.
+The migration history covers authentication, core social tables, safety/moderation, R2 media, direct messages, denormalized counters, feed inbox, activity, search documents, FTS5, media thumbnail processing state and query-performance indexes.
 
 ## Deploy to Cloudflare
 
