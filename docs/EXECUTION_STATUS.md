@@ -8,7 +8,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 |---|---|---|---|
 | 0 | Repository, auth, schema, posts, web shell | Implemented in source with root scripts and CI | Clean-clone setup and browser sign-in rehearsal |
 | 1 | Follow graph and recommendations | Implemented in source; follow state and feed effect covered by Sprint 10 browser E2E | Deployed Explore recommendation and pagination flow remains pending |
-| 2 | Ranked feed, KV snapshots, load-more UI | Implemented | Large-feed and cache-expiry performance tests |
+| 2 | Ranked feed, KV snapshots, load-more UI | Implemented; ranking and feed visibility have API coverage, browser E2E confirms a followed user's post appears | Large-feed and cache-expiry performance tests |
 | 3 | Likes/comments, notifications, realtime | Implemented in source | Remote WebSocket reconnect and realtime load verification |
 | 4 | R2 media, compression, attachments | Implemented in source | Verify thumbnail generation and retry/DLQ behavior against the live Images/R2 bindings |
 | 5 | User/post search | Implemented with D1 FTS5 | Search relevance tuning/highlights and representative load validation |
