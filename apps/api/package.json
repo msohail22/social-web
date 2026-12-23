@@ -3,6 +3,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+		"db:migrate:e2e": "wrangler d1 migrations apply social-web-api --local --persist-to .wrangler/e2e-data",
+		"dev:e2e": "wrangler dev --port 8789 --persist-to .wrangler/e2e-data",
     "deploy": "wrangler deploy --minify",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
     "test": "bun test",

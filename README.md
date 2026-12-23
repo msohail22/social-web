@@ -63,6 +63,16 @@ bun --cwd apps/api run load:smoke
 
 This exercises the health endpoint only. It is not a production capacity benchmark.
 
+Browser E2E, accessibility and local load smoke (uses isolated temporary D1 data and removes it after the run):
+
+```powershell
+cd apps/web
+bun run e2e:install
+bun run e2e
+```
+
+The suite covers registration, login/logout, post creation, follow/feed, search, WCAG 2.1 A/AA checks on registration and home, and a small authenticated API baseline (five post writes and ten concurrent feed reads, each p95 under two seconds on the local Worker). It is a regression smoke check, not sustained or production capacity testing.
+
 ## Database migrations
 
 Local:
@@ -136,4 +146,4 @@ See [docs/OPERATIONS.md](docs/OPERATIONS.md) for backup caveats, deployment veri
 - Direct messages use Durable Object WebSockets and keep D1 polling as a fallback.
 - Search documents and FTS5 are maintained synchronously by D1 triggers to keep the index atomic with source writes; a separate search Queue consumer is not used.
 - Email and outbound webhook dispatch require a delivery provider/endpoint and credentials; no provider is configured in this repo.
-- Distributed traces, alert policies, formal SLO enforcement, automated browser E2E and sustained load tests still require external setup or verification.
+- Distributed traces, active Cloudflare alert policies, formal SLO enforcement, human accessibility review and sustained production load tests still require external setup or verification.

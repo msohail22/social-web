@@ -15,7 +15,8 @@
     "typecheck": "bun --cwd apps/api run typecheck && bun --cwd apps/web run typecheck",
     "lint": "bun --cwd apps/web run lint",
     "test": "bun --cwd apps/api test",
-    "build": "bun --cwd apps/web run build"
+    "build": "bun --cwd apps/web run build",
+    "e2e": "bun --cwd apps/web run e2e"
   },
   "devDependencies": {
     "@types/bun": "latest"

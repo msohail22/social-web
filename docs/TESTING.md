@@ -20,6 +20,15 @@ bun run lint
 bun run build
 ```
 
+Browser, accessibility and local authenticated load checks (from `apps/web`):
+
+```powershell
+bun run e2e:install
+bun run e2e
+```
+
+Playwright starts API and web servers on ports 8789 and 5183, uses a dedicated temporary D1 store, and deletes that store after the run. Tests cover registration, login/logout, post creation, follow/feed and search; axe-core checks WCAG 2.1 A/AA rules on registration and authenticated home, failing on serious or critical issues. The local load smoke sends five authenticated post writes and ten concurrent feed reads; each operation has a p95 threshold of two seconds. This is a quick regression threshold for the local Worker, not a capacity claim.
+
 ## Manual browser E2E scenarios
 
 Use two regular accounts (Alice and Bob) and one moderator account.
@@ -64,3 +73,5 @@ After deployment:
 ## API load smoke
 
 Set `SOCIAL_WEB_API_URL` and optionally `LOAD_REQUESTS` / `LOAD_CONCURRENCY`, then run `bun run load:smoke`. It tests the public health endpoint and reports status, error count, p50 and p95 latency. It is not a sustained load test and does not exercise D1 hot paths.
+
+The Playwright load smoke above exercises authenticated D1-backed post/feed requests against an isolated local database.

@@ -1,6 +1,6 @@
 # Execution status against ROADMAP.md
 
-This is a source/CI assessment for `feature/dark-glass-ui`. It is not a production deployment sign-off. Work requiring a real Cloudflare account, provider credentials or human accessibility review remains explicitly pending until verified.
+This is a source/CI assessment for the sprint branches. It is not a production deployment sign-off. Work requiring a real Cloudflare account, provider credentials or human accessibility review remains explicitly pending until verified.
 
 ## Status summary
 
@@ -16,7 +16,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 | 7 | Caching and performance | Core paths implemented and locally verified | Feed snapshot consistency, profile invalidation and counter repair are documented/tested; production query-plan review and representative load validation remain |
 | 8 | Moderation and safety | Core flows and explainable spam rules implemented | Production moderation policy review and real-world false-positive tuning remain |
 | 9 | Logging, metrics and analytics | Request/queue metrics and basic trace correlation implemented | Active Cloudflare alerts, distributed tracing and production SLO enforcement remain |
-| 10 | UX, accessibility, E2E/load tests | Partially implemented | API tests and API health smoke exist; automated browser E2E, sustained load tests and human accessibility audit remain |
+| 10 | UX, accessibility, E2E/load tests | Local implementation complete; production checks remain | Browser E2E, automated WCAG 2.1 A/AA serious/critical checks, and small authenticated feed/post load smoke are in CI; sustained load and human accessibility review remain |
 | 11 | Launch readiness | Not complete | Live Cloudflare deploy, R2 backup/restore rehearsal, security sign-off, rate-limit tuning and production runbooks remain |
 
 ## Implemented in source
@@ -51,7 +51,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 - R2 object backup/restore. The included PowerShell scripts back up D1 table rows only.
 - External email/webhook provider integration and credentials.
 - Search indexing is intentionally synchronous via D1 triggers rather than a separate search Queue consumer.
-- Human accessibility review and automated browser E2E.
+- Human accessibility review and sustained authenticated load testing.
 - Sustained authenticated load testing, query plan review and cache invalidation verification.
 - Distributed traces, alerts, SLO enforcement and production security sign-off.
 

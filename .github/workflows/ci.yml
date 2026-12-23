@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [dev]
+    branches: [dev, 'sprint-*']
 permissions:
   contents: read
 jobs:
@@ -28,3 +28,5 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run e2e
