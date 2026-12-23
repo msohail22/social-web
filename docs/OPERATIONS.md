@@ -110,6 +110,17 @@ Suggested initial operational targets (to be validated with real traffic, not ye
 
 Distributed traces, alert policies and SLO enforcement are not provisioned by this repository yet.
 
+## Moderation and spam rules
+
+The current safety checks are deliberately small and explainable:
+
+- A post repeating the same text from the same author within 10 minutes returns `409`.
+- More than three links in a post creates an automatic moderation report for moderator review.
+- Configured `BLOCKED_TERMS` cause a post or comment to be rejected with `422`.
+- Fixed-window rate limits count writes per authenticated user, or by IP for auth attempts. Defaults are `auth=10`, `post=10`, `comment=20`, `like=60`, `follow=30`, `report=10`, `media=20` and `message=30` per minute. Overrides use the `RATE_LIMITS` variable.
+
+The API request log records the route and resulting status for rule decisions without logging the submitted text. A user can correct blocked content and retry, revise a duplicate post and retry, or wait for the `Retry-After` period on a `429`. Link-heavy posts remain available pending review; moderators can dismiss an automatic report or hide the content. If normal activity repeatedly hits a configured limit, tune that category after checking request logs and abuse patterns.
+
 ## Security review checklist
 
 - Confirm production session cookies are Secure, HttpOnly and SameSite as intended.

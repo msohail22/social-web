@@ -14,7 +14,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 | 5 | User/post search | Implemented with D1 FTS5 | Search relevance tuning/highlights and representative load validation |
 | 6 | Queues and background jobs | Partially implemented with operational guidance | Notification, activity, feed fan-out and media jobs have retry/DLQ handling; FTS indexing remains synchronous by design and email/webhook dispatch needs provider configuration |
 | 7 | Caching and performance | Core paths implemented and locally verified | Feed snapshot consistency, profile invalidation and counter repair are documented/tested; production query-plan review and representative load validation remain |
-| 8 | Moderation and safety | Core flows implemented | More advanced spam heuristics and operational moderation policy review remain |
+| 8 | Moderation and safety | Core flows and explainable spam rules implemented | Production moderation policy review and real-world false-positive tuning remain |
 | 9 | Logging, metrics and analytics | Partially implemented | Structured logs, Analytics Engine points and admin dashboard exist; distributed traces, alert policies and enforceable SLOs remain |
 | 10 | UX, accessibility, E2E/load tests | Partially implemented | API tests and API health smoke exist; automated browser E2E, sustained load tests and human accessibility audit remain |
 | 11 | Launch readiness | Not complete | Live Cloudflare deploy, R2 backup/restore rehearsal, security sign-off, rate-limit tuning and production runbooks remain |
@@ -28,6 +28,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 - Post creation/read, likes, comments, bookmarks and profile editing.
 - Private D1 direct messages with unread markers and Durable Object WebSocket events.
 - Post/comment/profile reporting and moderator hide/dismiss actions.
+- Rule-based content checks, duplicate-post detection, per-category write limits and false-positive recovery guidance.
 - R2 original uploads, signature/size validation, client-side compression and Queue-backed Cloudflare Images thumbnail generation.
 - GIFs retain their animated original and skip static thumbnail generation.
 - Queue jobs for notification delivery, activity events, feed fan-out and media processing; idempotent handlers, retries and DLQ configuration.
