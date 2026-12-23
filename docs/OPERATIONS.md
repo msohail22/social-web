@@ -3,10 +3,12 @@
 ## Local development
 
 1. Install Bun.
-2. In `apps/api`, run `bun install`, `bun run db:migrate` and `bun run dev`.
-3. In `apps/web`, run `bun install` and `bun run dev`.
-4. Verify the health endpoint and sign up two test users.
-5. Exercise create post, follow/unfollow, feed pagination, likes/comments, bookmarks, profile reporting, comment/post reporting, direct messages and notification preferences.
+2. From the repository root, run `bun run install:all`.
+3. Run `bun run db:migrate:local` to initialize the local D1 database.
+4. Optionally copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and set local overrides.
+5. Run `bun run dev` to start the API and web servers together. Press Ctrl+C to stop both.
+6. Verify the health endpoint and sign up two test users.
+7. Exercise create post, follow/unfollow, feed pagination, likes/comments, bookmarks, profile reporting, comment/post reporting, direct messages and notification preferences.
 
 ## First Cloudflare deployment
 

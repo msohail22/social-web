@@ -6,7 +6,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 
 | Sprint | Scope | Current assessment | Remaining work |
 |---|---|---|---|
-| 0 | Repository, auth, schema, posts, web shell | Implemented with CI | Clean-clone setup and browser sign-in rehearsal |
+| 0 | Repository, auth, schema, posts, web shell | Implemented in source with root scripts and CI | Clean-clone setup and browser sign-in rehearsal |
 | 1 | Follow graph and recommendations | Implemented in source | Run the Explore recommendation and pagination flow in the deployed browser |
 | 2 | Ranked feed, KV snapshots, load-more UI | Implemented | Large-feed and cache-expiry performance tests |
 | 3 | Likes/comments, notifications, realtime | Implemented in source | Remote WebSocket reconnect and realtime load verification |
@@ -37,6 +37,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 - Hourly cleanup for abandoned uploads, expired sessions and old rate-limit rows.
 - Deployment and D1 logical backup/restore scripts.
 - API test/typecheck and web lint/build workflows.
+- Root install, local migration, combined development, typecheck, test, lint and build commands, plus a non-secret local Worker vars example.
 
 ## Explicitly not complete or not verifiable
 

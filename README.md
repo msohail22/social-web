@@ -24,39 +24,30 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for system design and data flow
 
 ## Run locally
 
-API:
+From the repository root, install both app dependencies and apply the local database migrations:
 
 ```powershell
-cd apps/api
-bun install
-bun run db:migrate
+bun run install:all
+bun run db:migrate:local
+```
+
+Optional local API overrides can be created from `apps/api/.dev.vars.example` by copying it to `apps/api/.dev.vars` and editing the values. The example contains no secrets.
+
+Start the API and web dev servers together:
+
+```powershell
 bun run dev
 ```
 
-In a second terminal, web:
-
-```powershell
-cd apps/web
-bun install
-bun run dev
-```
-
-The API Worker runs through Wrangler. The web Worker/Vite development configuration forwards `/api/*` requests to the API service binding. Local environments without the Cloudflare Images binding accept image uploads but leave server-generated thumbnail status as `pending`; run the full media processing check after deploying to Cloudflare.
+The API Worker runs through Wrangler and the web Worker/Vite development configuration forwards `/api/*` requests to the API service binding. `Ctrl+C` stops both servers. Separate terminals are also supported with `bun run dev:api` and `bun run dev:web`. Local environments without the Cloudflare Images binding accept image uploads but leave server-generated thumbnail status as `pending`; run the full media processing check after deploying to Cloudflare.
 
 ## Quality checks
 
-API:
+Run all baseline checks from the repository root:
 
 ```powershell
-cd apps/api
 bun run typecheck
-bun test
-```
-
-Web:
-
-```powershell
-cd apps/web
+bun run test
 bun run lint
 bun run build
 ```
@@ -67,7 +58,7 @@ API health smoke test (start the API first):
 $env:SOCIAL_WEB_API_URL="http://127.0.0.1:8787"
 $env:LOAD_REQUESTS="200"
 $env:LOAD_CONCURRENCY="10"
-bun run load:smoke
+bun --cwd apps/api run load:smoke
 ```
 
 This exercises the health endpoint only. It is not a production capacity benchmark.

@@ -29,9 +29,7 @@
 	"durable_objects": {
 		"bindings": [{ "name": "POST_ROOMS", "class_name": "PostRoom" }]
 	},
-	"exports": {
-		"PostRoom": { "type": "durable-object", "storage": "sqlite" }
-	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["PostRoom"] }],
 	"triggers": { "crons": ["0 * * * *"] },
 	"d1_databases": [
 		{
