@@ -16,6 +16,7 @@ import { realtimeRoutes } from "./routes/realtime";
 import { userRoutes } from "./routes/users";
 import { deliverNotification } from "./services/notifications";
 import { applyFeedFanout } from "./services/feed-fanout";
+import { processMediaThumbnail } from "./services/media-processing";
 import type { ActivityJob, AppJob } from "./services/jobs";
 import type { Bindings, AppEnv } from "./types/bindings";
 export const app = new Hono<AppEnv>();
@@ -68,7 +69,7 @@ app.onError((error, c) => {
   return c.json({ error: "Internal server error." }, 500);
 });
 
-/** The same queue handles durable notifications, activity events and feed fan-out jobs. */
+/** Queue handlers for notifications, activity, feed fan-out and server-side media previews. */
 export const queue = async (batch: MessageBatch<AppJob>, env: Bindings): Promise<void> => {
   for (const message of batch.messages) {
     try {
@@ -82,6 +83,8 @@ export const queue = async (batch: MessageBatch<AppJob>, env: Bindings): Promise
         ).bind(activity.id, activity.actorId, activity.eventType, activity.targetId, activity.createdAt).run();
       } else if (job.type === "feed.fanout") {
         await applyFeedFanout(env.DB, job.payload);
+      } else if (job.type === "media.process") {
+        await processMediaThumbnail(env, job.payload.mediaId);
       }
       message.ack();
     } catch (error) {

@@ -23,7 +23,14 @@ const createStore = () => {
 	const files = new Map<string, Uint8Array>();
 	return {
 		put: async (key: string, value: Uint8Array) => void files.set(key, value),
-		get: async (key: string) => (files.has(key) ? { body: files.get(key) } : null),
+		get: async (key: string) => {
+			const value = files.get(key);
+			return value ? {
+				body: value,
+				arrayBuffer: async () => value.slice().buffer,
+			} : null;
+		},
+		delete: async (key: string) => void files.delete(key),
 	};
 };
 
@@ -36,7 +43,7 @@ const createCache = () => {
 	};
 };
 
-let env: { DB: any; RATE_LIMITS: string; MEDIA: unknown; FEED_CACHE: unknown };
+let env: { DB: any; RATE_LIMITS: string; MEDIA: any; FEED_CACHE: any; IMAGES?: any; APP_QUEUE?: any };
 beforeEach(() => {
 	env = { DB: createDb(), RATE_LIMITS: "auth=1000,post=1000", MEDIA: createStore(), FEED_CACHE: createCache() };
 });
@@ -372,4 +379,90 @@ test("profile cache never bypasses profile hiding", async () => {
   expect((await call(`/users/${owner.username}`, "GET", viewer.cookie)).status).toBe(200);
   await env.DB.prepare("UPDATE auth_users SET profile_hidden = 1 WHERE username = ?").bind(owner.username).run();
   expect((await call(`/users/${owner.username}`, "GET", viewer.cookie)).status).toBe(404);
+});
+
+
+test("media queue creates a private server-side WebP thumbnail and skips GIF conversion", async () => {
+  const owner = await signUp("media_worker");
+  const ownerRow = await env.DB.prepare("SELECT id FROM auth_users WHERE username = ?")
+    .bind(owner.username).first() as { id: string } | null;
+  const mediaId = crypto.randomUUID();
+  const objectKey = owner.username + "/original.webp";
+  await env.MEDIA.put(objectKey, new Uint8Array([1, 2, 3, 4]));
+  await env.DB.prepare(
+    "INSERT INTO media (id, user_id, object_key, content_type, created_at) VALUES (?, ?, ?, ?, ?)",
+  ).bind(mediaId, ownerRow!.id, objectKey, "image/webp", new Date().toISOString()).run();
+
+  const outputBytes = new Uint8Array([9, 8, 7, 6]);
+  env.IMAGES = {
+    input: (_source: Uint8Array) => {
+      const pipeline = {
+        transform: (_options: unknown) => pipeline,
+        output: async (_options: unknown) => ({
+          response: () => new Response(outputBytes, { headers: { "Content-Type": "image/webp" } }),
+        }),
+      };
+      return pipeline;
+    },
+  };
+
+  const gifId = crypto.randomUUID();
+  await env.DB.prepare(
+    "INSERT INTO media (id, user_id, object_key, content_type, created_at) VALUES (?, ?, ?, ?, ?)",
+  ).bind(gifId, ownerRow!.id, owner.username + "/animation.gif", "image/gif", new Date().toISOString()).run();
+
+  const messages = [mediaId, gifId].map((id) => ({
+    body: { type: "media.process", payload: { mediaId: id } },
+    acknowledged: false,
+    ack() { this.acknowledged = true; },
+    retry() { throw new Error("Unexpected media retry"); },
+  }));
+  await queue({ queue: "social-web-jobs", messages } as never, env as never);
+  expect(messages.every((message) => message.acknowledged)).toBe(true);
+  const row = await env.DB.prepare(
+    "SELECT thumbnail_key, thumbnail_content_type, thumbnail_status FROM media WHERE id = ?",
+  ).bind(mediaId).first() as { thumbnail_key: string; thumbnail_content_type: string; thumbnail_status: string };
+  expect(row.thumbnail_status).toBe("ready");
+  expect(row.thumbnail_content_type).toBe("image/webp");
+  expect((await env.MEDIA.get(row.thumbnail_key))?.body).toEqual(outputBytes);
+
+
+  const gifRow = await env.DB.prepare(
+    "SELECT thumbnail_status, thumbnail_key FROM media WHERE id = ?",
+  ).bind(gifId).first() as { thumbnail_status: string; thumbnail_key: string | null };
+  expect(gifRow.thumbnail_status).toBe("skipped");
+  expect(gifRow.thumbnail_key).toBeNull();
+});
+
+
+test("suggestions return an explicit reason and paginate in ranked order", async () => {
+  const viewer = await signUp("recommend_viewer");
+  const common = await signUp("recommend_common");
+  const candidates = [];
+  for (let i = 0; i < 6; i += 1) candidates.push(await signUp("recommend_" + i));
+
+  const viewerRow = await env.DB.prepare("SELECT id FROM auth_users WHERE username = ?")
+    .bind(viewer.username).first() as { id: string } | null;
+  const commonRow = await env.DB.prepare("SELECT id FROM auth_users WHERE username = ?")
+    .bind(common.username).first() as { id: string } | null;
+
+  await env.DB.prepare("INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)")
+    .bind(viewerRow!.id, commonRow!.id, new Date().toISOString()).run();
+
+  for (const candidate of candidates) {
+    const candidateRow = await env.DB.prepare("SELECT id FROM auth_users WHERE username = ?")
+      .bind(candidate.username).first() as { id: string } | null;
+    await env.DB.prepare("INSERT INTO follows (follower_id, following_id, created_at) VALUES (?, ?, ?)")
+      .bind(commonRow!.id, candidateRow!.id, new Date().toISOString()).run();
+  }
+
+  const first = await call("/users/suggestions?offset=0", "GET", viewer.cookie);
+  expect(first.status).toBe(200);
+  expect(first.data.users).toHaveLength(5);
+  expect(first.data.nextOffset).toBe(5);
+  expect(first.data.users[0].recommendationReason).toEqual({ type: "mutual_followers", count: 1 });
+
+  const second = await call("/users/suggestions?offset=5", "GET", viewer.cookie);
+  expect(second.data.users).toHaveLength(1);
+  expect(second.data.nextOffset).toBeNull();
 });

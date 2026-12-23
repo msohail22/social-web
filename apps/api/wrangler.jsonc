@@ -18,8 +18,9 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
-	"r2_buckets": [{ "binding": "MEDIA", "bucket_name": "social-web-media" }],
-	"kv_namespaces": [{ "binding": "FEED_CACHE", "id": "local-feed-cache" }],
+	"r2_buckets": [{ "binding": "MEDIA" }],
+	"images": { "binding": "IMAGES" },
+	"kv_namespaces": [{ "binding": "FEED_CACHE" }],
 	"analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "social_web_api" }],
 	"queues": {
 		"producers": [{ "binding": "APP_QUEUE", "queue": "social-web-jobs" }],
@@ -35,8 +36,7 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "social-web-api",
-			"database_id": "local-social-web-api"
+			"database_name": "social-web-api"
 		}
 	]
 	/**

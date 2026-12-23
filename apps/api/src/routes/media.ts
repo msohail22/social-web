@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { requireAuth } from "../middleware";
+import { enqueueMediaThumbnail } from "../services/media-processing";
 import { notBlocked } from "../services/social";
 import type { AppEnv } from "../types/bindings";
 
@@ -31,17 +32,27 @@ mediaRoutes.post(
     const userId = c.get("user")!.id;
     const id = crypto.randomUUID();
     const now = new Date().toISOString();
-    const key = `${userId}/${now.slice(0, 10)}/${id}.${kind.ext}`;
+    const key = userId + "/" + now.slice(0, 10) + "/" + id + "." + kind.ext;
 
     await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: kind.type } });
-    await c.env.DB.prepare(
-      "INSERT INTO media (id, user_id, object_key, content_type, created_at) VALUES (?, ?, ?, ?, ?)",
-    ).bind(id, userId, key, kind.type, now).run();
+    try {
+      await c.env.DB.prepare(
+        "INSERT INTO media (id, user_id, object_key, content_type, created_at) VALUES (?, ?, ?, ?, ?)",
+      ).bind(id, userId, key, kind.type, now).run();
+    } catch (error) {
+      await c.env.MEDIA.delete(key).catch(() => {});
+      throw error;
+    }
 
-    return c.json({ id }, 201);
+    // GIFs are preserved as animated originals. Other formats are transformed server-side when Images is bound.
+    const thumbnailStatus = kind.type === "image/gif"
+      ? "skipped"
+      : await enqueueMediaThumbnail(c.env, id);
+    return c.json({ id, thumbnailStatus }, 201);
   },
 );
 
+/** Manual thumbnail upload remains available as a fallback for local/offline tooling. */
 mediaRoutes.put(
   "/:id/thumbnail",
   bodyLimit({ maxSize: MAX_THUMBNAIL_BYTES, onError: (c) => c.json({ error: "Thumbnails are limited to 1 MB." }, 413) }),
@@ -49,20 +60,22 @@ mediaRoutes.put(
     const userId = c.get("user")!.id;
     const id = c.req.param("id");
     const media = await c.env.DB.prepare(
-      "SELECT object_key, thumbnail_key FROM media WHERE id = ? AND user_id = ? AND post_id IS NULL",
-    ).bind(id, userId).first<{ object_key: string; thumbnail_key: string | null }>();
+      "SELECT thumbnail_key FROM media WHERE id = ? AND user_id = ? AND post_id IS NULL",
+    ).bind(id, userId).first<{ thumbnail_key: string | null }>();
     if (!media) return c.json({ error: "Image not found." }, 404);
 
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     const kind = sniff(bytes);
     if (!kind) return c.json({ error: "Upload a valid JPEG, PNG, GIF or WebP thumbnail." }, 415);
 
-    const key = `${userId}/thumbnails/${id}.${kind.ext}`;
+    const key = userId + "/thumbnails/" + id + "." + kind.ext;
     await c.env.MEDIA.put(key, bytes, { httpMetadata: { contentType: kind.type } });
     await c.env.DB.prepare(
-      "UPDATE media SET thumbnail_key = ?, thumbnail_content_type = ? WHERE id = ? AND user_id = ? AND post_id IS NULL",
+      "UPDATE media SET thumbnail_key = ?, thumbnail_content_type = ?, thumbnail_status = 'ready', thumbnail_error = NULL WHERE id = ? AND user_id = ? AND post_id IS NULL",
     ).bind(key, kind.type, id, userId).run();
-    if (media.thumbnail_key) await c.env.MEDIA.delete(media.thumbnail_key);
+    if (media.thumbnail_key && media.thumbnail_key !== key) {
+      await c.env.MEDIA.delete(media.thumbnail_key).catch(() => {});
+    }
     return c.json({ ok: true });
   },
 );
@@ -85,7 +98,8 @@ mediaRoutes.get("/:id", async (c) => {
     }>();
 
   if (!row) return c.json({ error: "Image not found." }, 404);
-  const thumbnail = c.req.query("variant") === "thumbnail" && row.thumbnail_key;
+  const wantsThumbnail = c.req.query("variant") === "thumbnail";
+  const thumbnail = wantsThumbnail && Boolean(row.thumbnail_key);
   const object = await c.env.MEDIA.get(thumbnail ? row.thumbnail_key! : row.object_key);
   if (!object) return c.json({ error: "Image not found." }, 404);
 
@@ -93,7 +107,7 @@ mediaRoutes.get("/:id", async (c) => {
     headers: {
       "Content-Type": thumbnail ? row.thumbnail_content_type ?? row.content_type : row.content_type,
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, max-age=300",
+      "Cache-Control": wantsThumbnail && !row.thumbnail_key ? "private, no-store" : thumbnail ? "private, max-age=3600" : "private, max-age=300",
     },
   });
 });

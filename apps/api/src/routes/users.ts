@@ -114,8 +114,14 @@ userRoutes.get("/suggestions", async (c) => {
      ORDER BY mutuals DESC, followers DESC, u.username LIMIT 6 OFFSET ${offset}`,
     viewerId, viewerId, viewerId, viewerId,
   );
+  const page = users.slice(0, 5).map((person) => ({
+    ...person,
+    recommendationReason: person.mutualCount > 0
+      ? { type: "mutual_followers" as const, count: person.mutualCount }
+      : { type: "popular" as const, count: person.followerCount },
+  }));
   return c.json({
-    users: users.slice(0, 5),
+    users: page,
     nextOffset: users.length > 5 ? offset + 5 : null,
   });
 });

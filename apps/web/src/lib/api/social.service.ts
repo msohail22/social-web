@@ -1,4 +1,4 @@
-import { compressImage, createThumbnail } from '../images'
+import { compressImage } from '../images'
 import { apiRequest, API_BASE_URL } from './client'
 
 export type Author = { name: string; username: string }
@@ -7,6 +7,7 @@ export type Post = {
   likeCount: number; commentCount: number; likedByMe: boolean; imageIds: string[]; bookmarkedByMe: boolean
 }
 export type Comment = { id: string; content: string; createdAt: string; author: Author }
+export type SuggestedProfile = Profile & { recommendationReason: { type: 'mutual_followers' | 'popular'; count: number } }
 export type Profile = {
   name: string; username: string; bio: string; followerCount: number; followingCount: number
   postCount: number; isFollowing: boolean; isMe: boolean; mutualCount: number
@@ -77,12 +78,6 @@ export const api = {
         method: 'POST', headers: { 'Content-Type': body.type }, body,
       })
       imageIds.push(id)
-      const thumbnail = await createThumbnail(file)
-      if (thumbnail) {
-        await apiRequest<{ ok: true }>(`/media/${encodeURIComponent(id)}/thumbnail`, {
-          method: 'PUT', headers: { 'Content-Type': thumbnail.type }, body: thumbnail,
-        })
-      }
     }
     return send<{ post: Post }>('/posts', 'POST', { ...input, imageIds })
   },
@@ -93,7 +88,7 @@ export const api = {
   updateProfile: (input: { name: string; username: string; bio: string }) =>
     send<{ user: Profile }>('/users/me', 'PATCH', input),
   searchUsers: (q: string, cursor = '') => apiRequest<{ users: Profile[]; nextCursor: string | null }>(`/users?${new URLSearchParams({ q, cursor })}`),
-  suggestions: () => apiRequest<{ users: Profile[] }>('/users/suggestions'),
+  suggestions: (offset = 0) => apiRequest<{ users: SuggestedProfile[]; nextOffset: number | null }>('/users/suggestions?offset=' + offset),
   connections: (username: string, kind: 'followers' | 'following', offset: number) =>
     apiRequest<UserPage>(`${user(username)}/${kind}?offset=${offset}`),
   setFollow: (username: string, follow: boolean) => send<{ user: Profile }>(`${user(username)}/follow`, follow ? 'PUT' : 'DELETE'),
