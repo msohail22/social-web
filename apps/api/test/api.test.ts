@@ -88,6 +88,24 @@ test("sign out revokes the session on the server", async () => {
 	expect((await call("/auth/me", "GET", a.cookie)).status).toBe(401);
 });
 
+test("production HTTPS sessions set secure, HTTP-only, same-site cookies", async () => {
+	const response = await app.request(
+		"https://social.example/api/v1/auth/sign-up",
+		{
+			method: "POST",
+			headers: { Accept: "application/json", "Content-Type": "application/json" },
+			body: JSON.stringify({ name: "secure-user", email: "secure-user@x.test", password: "password123" }),
+		},
+		env as never,
+	);
+	const cookie = response.headers.get("set-cookie") ?? "";
+	expect(response.status).toBe(201);
+	expect(cookie).toContain("HttpOnly");
+	expect(cookie).toContain("Secure");
+	expect(cookie).toContain("SameSite=Lax");
+	expect(cookie).toContain("Path=/");
+});
+
 test("anonymous requests and made-up cookies are rejected", async () => {
 	expect((await call("/posts")).status).toBe(401);
 	expect((await call("/users/suggestions", "GET", "social_web_session=forged")).status).toBe(401);

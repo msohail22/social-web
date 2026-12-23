@@ -17,7 +17,7 @@ This is a source/CI assessment for the sprint branches. It is not a production d
 | 8 | Moderation and safety | Core flows and explainable spam rules implemented | Production moderation policy review and real-world false-positive tuning remain |
 | 9 | Logging, metrics and analytics | Request/queue metrics and basic trace correlation implemented | Active Cloudflare alerts, distributed tracing and production SLO enforcement remain |
 | 10 | UX, accessibility, E2E/load tests | Local implementation complete; production checks remain | Browser E2E, automated WCAG 2.1 A/AA serious/critical checks, and small authenticated feed/post load smoke are in CI; sustained load and human accessibility review remain |
-| 11 | Launch readiness | Not complete | Live Cloudflare deploy, R2 backup/restore rehearsal, security sign-off, rate-limit tuning and production runbooks remain |
+| 11 | Launch readiness | Source review and regression checks complete; launch blocked on account-bound gates | Wrangler is not logged in; live Cloudflare deploy, R2 backup/restore rehearsal, production security sign-off, rate-limit tuning and active alert rules remain |
 
 ## Implemented in source
 
@@ -43,6 +43,8 @@ This is a source/CI assessment for the sprint branches. It is not a production d
 - API test/typecheck and web lint/build workflows.
 - Root install, local migration, combined development, typecheck, test, lint and build commands, plus a non-secret local Worker vars example.
 - Feed/profile cache consistency notes and a manual D1 counter repair command for restore or drift incidents.
+- Sprint 10 browser E2E, automated WCAG checks and authenticated local feed/post load smoke.
+- Sprint 11 source security review and HTTPS session-cookie regression test; account-bound gates listed in `docs/LAUNCH_READINESS.md`.
 
 ## Explicitly not complete or not verifiable
 
@@ -52,6 +54,7 @@ This is a source/CI assessment for the sprint branches. It is not a production d
 - External email/webhook provider integration and credentials.
 - Search indexing is intentionally synchronous via D1 triggers rather than a separate search Queue consumer.
 - Human accessibility review and sustained authenticated load testing.
+- Remote Cloudflare deployment and account-specific production checks.
 - Sustained authenticated load testing, query plan review and cache invalidation verification.
 - Distributed traces, alerts, SLO enforcement and production security sign-off.
 

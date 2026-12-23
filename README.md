@@ -139,7 +139,7 @@ Restore the exported D1 rows into a newly provisioned empty database after migra
 
 The D1 scripts do not back up or restore R2 image objects, secrets, Analytics Engine data or Cloudflare account configuration. Do not consider a D1-only export a complete application backup. The FTS5 virtual table is rebuilt from `search_documents` through triggers during restore.
 
-See [docs/OPERATIONS.md](docs/OPERATIONS.md) for backup caveats, deployment verification and launch runbooks, and [docs/EXECUTION_STATUS.md](docs/EXECUTION_STATUS.md) for the roadmap status.
+See [docs/OPERATIONS.md](docs/OPERATIONS.md) for backup caveats, deployment verification and runbooks, [docs/EXECUTION_STATUS.md](docs/EXECUTION_STATUS.md) for roadmap status, and [docs/LAUNCH_READINESS.md](docs/LAUNCH_READINESS.md) for remaining Sprint 11 release gates.
 
 ## Known boundaries
 
