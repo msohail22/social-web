@@ -53,9 +53,13 @@ Do not treat CI success as proof that these remote checks passed.
 
 ## Queue operations
 
-The Queue consumer acknowledges successful jobs and retries handler failures. Configure the DLQ in Wrangler and inspect it during incident triage.
+The Queue consumer acknowledges successful jobs and retries handler failures. The `social-web-jobs` consumer retries failures up to five times, then sends them to `social-web-jobs-dlq`. Inspect the DLQ in the Cloudflare dashboard under Queues > `social-web-jobs-dlq` > Messages. Preview messages before acknowledging them; dashboard acknowledgement permanently removes a message.
 
 Current job families: notification delivery, activity events, feed fan-out and media thumbnail processing. Search indexing remains atomic via D1 triggers. Email/webhook delivery is not configured; it requires a provider, endpoint and secret.
+
+For a failed job, first use the logged job type and stable target ID (`postId`, `mediaId`, or notification/activity ID) to inspect the related D1 row and confirm whether the operation already completed. Fix the underlying code or binding issue, then create a replacement job with the same idempotency ID where the job type has one. Do not acknowledge a DLQ message until its effects are confirmed or a replacement is queued. Notification inserts and feed inbox writes are idempotent; external delivery is not available until a provider is configured. DLQ messages without an active consumer expire after Cloudflare's queue retention period, so review the queue during incidents.
+
+Search indexing intentionally uses D1 triggers so source writes and the FTS5 index update atomically. Adding a second asynchronous search writer would create duplicate work and a stale-index window; revisit that design only if measured write latency justifies changing the consistency contract.
 
 ## Scheduled cleanup
 

@@ -12,7 +12,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 | 3 | Likes/comments, notifications, realtime | Implemented in source | Remote WebSocket reconnect and realtime load verification |
 | 4 | R2 media, compression, attachments | Implemented in source | Verify thumbnail generation and retry/DLQ behavior against the live Images/R2 bindings |
 | 5 | User/post search | Implemented with D1 FTS5 | Search relevance tuning/highlights and representative load validation |
-| 6 | Queues and background jobs | Partially implemented | Notification, activity, feed fan-out and media jobs exist; email/webhook dispatch needs provider configuration |
+| 6 | Queues and background jobs | Partially implemented with operational guidance | Notification, activity, feed fan-out and media jobs have retry/DLQ handling; FTS indexing remains synchronous by design and email/webhook dispatch needs provider configuration |
 | 7 | Caching and performance | Partially implemented | Feed snapshots, short-TTL profile cache, trigger-maintained counters and targeted indexes exist; cache invalidation tests and production query-plan review remain |
 | 8 | Moderation and safety | Core flows implemented | More advanced spam heuristics and operational moderation policy review remain |
 | 9 | Logging, metrics and analytics | Partially implemented | Structured logs, Analytics Engine points and admin dashboard exist; distributed traces, alert policies and enforceable SLOs remain |
@@ -31,6 +31,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 - R2 original uploads, signature/size validation, client-side compression and Queue-backed Cloudflare Images thumbnail generation.
 - GIFs retain their animated original and skip static thumbnail generation.
 - Queue jobs for notification delivery, activity events, feed fan-out and media processing; idempotent handlers, retries and DLQ configuration.
+- Queue triage guidance for inspecting failed message IDs, confirming idempotent side effects and handling DLQ retention.
 - Durable Object WebSocket rooms for post and conversation interaction events, with reconnecting browser clients.
 - D1 FTS5 full-text search maintained atomically by triggers.
 - Admin-only aggregate analytics endpoint/dashboard, structured request logs and optional Analytics Engine points.
