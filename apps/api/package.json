@@ -9,6 +9,8 @@
     "typecheck": "tsc --noEmit -p .",
     "db:migrate": "wrangler d1 migrations apply social-web-api --local",
     "db:migrate:remote": "wrangler d1 migrations apply social-web-api --remote",
+		"db:repair-counters": "wrangler d1 execute social-web-api --local --file scripts/repair-counters.sql",
+		"db:repair-counters:remote": "wrangler d1 execute social-web-api --remote --file scripts/repair-counters.sql",
     "load:smoke": "bun scripts/load-smoke.ts"
   },
   "dependencies": {

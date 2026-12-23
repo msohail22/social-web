@@ -69,6 +69,14 @@ An hourly Cron handler:
 - Removes expired session records.
 - Removes old fixed-window rate-limit rows.
 
+## Feed and profile cache consistency
+
+- A fresh feed request ranks current feed inbox rows. Multi-page results use a versioned KV snapshot for up to `FEED_TTL_SECONDS` (default 600 seconds) so likes/comments cannot reshuffle posts between pages.
+- New posts and follow/unfollow/block changes update `feed_inbox`; existing page snapshots intentionally remain stable until their TTL expires. Starting a new feed request gets a new ranking snapshot.
+- Profile summaries use viewer-scoped keys with a 60–300 second TTL. Profile edits and follow, block or mute changes delete the affected viewer/profile keys. Cache failures fall back to D1.
+- Denormalized follower, following, post, like and visible comment counts are maintained by D1 triggers. After a restore or detected counter drift, run `bun run db:repair-counters` locally. For remote D1, take and verify a backup first, then run `bun run db:repair-counters:remote` against the intended account.
+- The repair SQL recomputes counters from source rows. It is a manual maintenance operation and should not run concurrently with bulk imports or data repair.
+
 ## D1 backup and restore
 
 Create a logical backup of ordinary D1 tables:

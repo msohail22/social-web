@@ -16,7 +16,7 @@ const createDb = () => {
 		first: async () => sqlite.query(sql).get(...params),
 		all: async () => ({ results: sqlite.query(sql).all(...params) }),
 	});
-	return { prepare: (sql: string) => statement(sql) };
+	return { prepare: (sql: string) => statement(sql), exec: (sql: string) => sqlite.run(sql) };
 };
 
 const createStore = () => {
@@ -109,6 +109,24 @@ test("follow, feed, like and comment", async () => {
 	const followers = await call(`/users/${b.username}/followers`, "GET", b.cookie);
 	expect(followers.data.users[0].username).toBe(a.username);
 	expect(followers.data.users[0].email).toBeUndefined();
+});
+
+test("follow changes invalidate profile cache and feed membership", async () => {
+	const alice = await signUp("cache_alice");
+	const bob = await signUp("cache_bob");
+	await call("/posts", "POST", bob.cookie, { content: "A post from Bob" });
+
+	const beforeFollow = await call(`/users/${bob.username}`, "GET", alice.cookie);
+	expect(beforeFollow.data.user.followerCount).toBe(0);
+	expect((await call("/posts?scope=feed", "GET", alice.cookie)).data.posts).toHaveLength(0);
+
+	await call(`/users/${bob.username}/follow`, "PUT", alice.cookie);
+	expect((await call(`/users/${bob.username}`, "GET", alice.cookie)).data.user.followerCount).toBe(1);
+	expect((await call("/posts?scope=feed", "GET", alice.cookie)).data.posts).toHaveLength(1);
+
+	await call(`/users/${bob.username}/follow`, "DELETE", alice.cookie);
+	expect((await call(`/users/${bob.username}`, "GET", alice.cookie)).data.user.followerCount).toBe(0);
+	expect((await call("/posts?scope=feed", "GET", alice.cookie)).data.posts).toHaveLength(0);
 });
 
 test("pagination returns every post exactly once", async () => {
@@ -275,6 +293,27 @@ test("search documents and denormalized counters stay in sync", async () => {
   await call(`/posts/${created.data.post.id}/like`, "DELETE", b.cookie);
   const unliked = await call(`/posts/${created.data.post.id}`, "GET", a.cookie);
   expect(unliked.data.post.likeCount).toBe(0);
+});
+
+test("counter repair SQL restores profile and post counters from source rows", async () => {
+	const alice = await signUp("repair_alice");
+	const bob = await signUp("repair_bob");
+	const post = (await call("/posts", "POST", bob.cookie, { content: "counter source" })).data.post;
+	await call(`/users/${bob.username}/follow`, "PUT", alice.cookie);
+	await call(`/posts/${post.id}/like`, "PUT", alice.cookie);
+	await call(`/posts/${post.id}/comments`, "POST", alice.cookie, { content: "count me" });
+
+	await env.DB.prepare("UPDATE auth_users SET follower_count = 9, following_count = 8, post_count = 7").run();
+	await env.DB.prepare("UPDATE posts SET like_count = 6, comment_count = 5").run();
+	const repairSql = readFileSync(`${import.meta.dir}/../scripts/repair-counters.sql`, "utf8");
+	env.DB.exec(repairSql);
+
+	const profile = await call(`/users/${bob.username}`, "GET", alice.cookie);
+	const repairedPost = await call(`/posts/${post.id}`, "GET", bob.cookie);
+	expect(profile.data.user.followerCount).toBe(1);
+	expect(profile.data.user.postCount).toBe(1);
+	expect(repairedPost.data.post.likeCount).toBe(1);
+	expect(repairedPost.data.post.commentCount).toBe(1);
 });
 
 test("admin analytics is restricted and returns aggregate activity", async () => {
