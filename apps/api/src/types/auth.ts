@@ -1,13 +1,11 @@
 export type AuthUser = {
 	id: string;
 	name: string;
+	username: string;
 	email: string;
+	bio: string;
 	createdAt: string;
-};
-
-export type AuthSession = {
-	user: AuthUser;
-	issuedAt: string;
+	isAdmin: boolean;
 };
 
 export type SignUpForm = {

@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
+import { useCurrentUser } from '../lib/auth'
 import { RightSidebar } from './RightSidebar'
 
 const navItems = [
@@ -20,10 +21,13 @@ function navLinkClass({ isActive }: { isActive: boolean }) {
 }
 
 export function AppShell() {
+  const isAdmin = useCurrentUser().data?.user?.isAdmin
+  const items = isAdmin ? [...navItems, { label: 'Moderation', to: '/moderation' }, { label: 'Analytics', to: '/analytics' }] : navItems
+
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-950">
-      <div className="grid min-h-screen w-full lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_26rem] 2xl:grid-cols-[17rem_minmax(0,1fr)_30rem]">
-        <aside className="border-b border-slate-200 bg-white px-4 py-4 lg:sticky lg:left-0 lg:top-0 lg:h-screen lg:border-b-0 lg:border-r lg:px-5">
+      <div className="grid min-h-screen w-full grid-cols-[minmax(0,1fr)] lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_26rem] 2xl:grid-cols-[17rem_minmax(0,1fr)_30rem]">
+        <aside className="min-w-0 border-b border-slate-200 bg-white px-4 py-4 lg:sticky lg:left-0 lg:top-0 lg:h-screen lg:border-b-0 lg:border-r lg:px-5">
           <div className="flex items-center justify-between gap-4 lg:block">
             <Link to="/" className="text-lg font-bold tracking-tight text-slate-950">
               Social Web
@@ -37,7 +41,7 @@ export function AppShell() {
           </div>
 
           <nav className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
-            {navItems.map((item) => (
+            {items.map((item) => (
               <NavLink key={item.to} to={item.to} className={navLinkClass} end={item.to === '/'}>
                 {item.label}
               </NavLink>

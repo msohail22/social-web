@@ -113,8 +113,8 @@ authRoutes.get("/logout", (c) => {
 	);
 });
 
-authRoutes.post("/logout", (c) => {
-	clearAuthSession(c);
+authRoutes.post("/logout", async (c) => {
+	await clearAuthSession(c);
 
 	if (wantsJson(c.req.raw)) {
 		return c.json({ ok: true });

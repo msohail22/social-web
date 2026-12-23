@@ -1,16 +1,23 @@
 {
-	"name": "api",
-	"type": "module",
-	"scripts": {
-		"dev": "wrangler dev",
-		"deploy": "wrangler deploy --minify",
-		"cf-typegen": "wrangler types --env-interface CloudflareBindings"
-	},
-	"dependencies": {
-		"hono": "^4.12.18"
-	},
-	"devDependencies": {
-		"@types/node": "^25.6.2",
-		"wrangler": "^4.90.0"
-	}
+  "name": "api",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy --minify",
+    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p .",
+    "db:migrate": "wrangler d1 migrations apply social-web-api --local",
+    "db:migrate:remote": "wrangler d1 migrations apply social-web-api --remote",
+    "load:smoke": "bun scripts/load-smoke.ts"
+  },
+  "dependencies": {
+    "hono": "^4.12.18"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.2",
+    "wrangler": "^4.90.0",
+    "typescript": "~5.9.3",
+    "@types/bun": "latest"
+  }
 }

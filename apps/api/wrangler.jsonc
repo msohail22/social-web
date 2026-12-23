@@ -18,11 +18,23 @@
 	"compatibility_flags": [
 		"nodejs_compat"
 	],
+	"r2_buckets": [{ "binding": "MEDIA" }],
+	"images": { "binding": "IMAGES" },
+	"kv_namespaces": [{ "binding": "FEED_CACHE" }],
+	"analytics_engine_datasets": [{ "binding": "ANALYTICS", "dataset": "social_web_api" }],
+	"queues": {
+		"producers": [{ "binding": "APP_QUEUE", "queue": "social-web-jobs" }],
+		"consumers": [{ "queue": "social-web-jobs", "max_batch_size": 10, "max_retries": 5, "dead_letter_queue": "social-web-jobs-dlq" }]
+	},
+	"durable_objects": {
+		"bindings": [{ "name": "POST_ROOMS", "class_name": "PostRoom" }]
+	},
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["PostRoom"] }],
+	"triggers": { "crons": ["0 * * * *"] },
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "social-web-api",
-			"database_id": "local-social-web-api"
+			"database_name": "social-web-api"
 		}
 	]
 	/**

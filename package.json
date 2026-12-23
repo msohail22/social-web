@@ -3,6 +3,18 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "install:all": "bun install --cwd apps/api && bun install --cwd apps/web",
+    "dev": "bun scripts/dev.ts",
+    "dev:api": "bun --cwd apps/api run dev",
+    "dev:web": "bun --cwd apps/web run dev",
+    "db:migrate:local": "bun --cwd apps/api run db:migrate",
+    "db:migrate:remote": "bun --cwd apps/api run db:migrate:remote",
+    "typecheck": "bun --cwd apps/api run typecheck && bun --cwd apps/web run typecheck",
+    "lint": "bun --cwd apps/web run lint",
+    "test": "bun --cwd apps/api test",
+    "build": "bun --cwd apps/web run build"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },

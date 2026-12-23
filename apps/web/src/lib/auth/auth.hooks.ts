@@ -23,10 +23,10 @@ export function useCurrentUser() {
 
 export function useLogin() {
   const queryClient = useQueryClient()
-
   return useMutation({
     mutationFn: (input: LoginInput) => login(input),
     onSuccess: (data: AuthResponse) => {
+      queryClient.removeQueries({ queryKey: ['social'] })
       queryClient.setQueryData(authKeys.currentUser, { user: data.user })
     },
   })
@@ -34,10 +34,10 @@ export function useLogin() {
 
 export function useRegister() {
   const queryClient = useQueryClient()
-
   return useMutation({
     mutationFn: (input: RegisterInput) => register(input),
     onSuccess: (data: AuthResponse) => {
+      queryClient.removeQueries({ queryKey: ['social'] })
       queryClient.setQueryData(authKeys.currentUser, { user: data.user })
     },
   })
@@ -45,10 +45,10 @@ export function useRegister() {
 
 export function useLogout() {
   const queryClient = useQueryClient()
-
   return useMutation({
     mutationFn: logout,
     onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['social'] })
       queryClient.setQueryData(authKeys.currentUser, { user: null })
     },
   })

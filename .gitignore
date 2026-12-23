@@ -109,3 +109,6 @@ Desktop.ini
 *.rej
 *.pid
 *.seed
+
+# Local backup exports
+/backups/

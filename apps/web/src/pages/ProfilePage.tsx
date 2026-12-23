@@ -1,72 +1,117 @@
-import { Link, useParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Avatar } from '../components/Avatar'
+import { FollowButton } from '../components/FollowButton'
 import { PageHeader } from '../components/PageHeader'
-import { PostCard } from '../components/PostCard'
+import { PostList } from '../components/PostList'
+import { ErrorNote, Loading } from '../components/Status'
 import { Button, Card } from '../components/ui'
-import { people, posts } from '../lib/socialData'
+import { api, type Profile } from '../lib/api/social.service'
+import { useCurrentUser } from '../lib/auth'
+import { useSocialMutation } from '../lib/social.hooks'
 
 export function ProfilePage() {
-  const { username = 'you' } = useParams()
-  const person = people.find((item) => item.username === username) ?? {
-    name: 'Your Profile',
-    username: 'you',
-    avatar: 'YP',
-    bio: 'Local social profile ready for posts, followers, and saved activity.',
-  }
+  const params = useParams()
+  const currentUser = useCurrentUser().data?.user
+  const username = params.username ?? currentUser?.username ?? ''
+  const profile = useQuery({
+    queryKey: ['social', 'profile', username],
+    queryFn: () => api.profile(username),
+    enabled: Boolean(username),
+  })
+  const person = profile.data?.user
+
+  if (profile.error) return <ErrorNote error={profile.error} onRetry={() => void profile.refetch()} />
+  if (!person) return <Loading />
 
   return (
     <section>
       <PageHeader title={person.name} description={`@${person.username}`} />
-
       <div className="grid gap-4">
-        <Card className="space-y-5">
-          <div className="h-32 rounded-lg bg-slate-900" />
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex items-end gap-4">
-              <div className="-mt-14 flex size-24 items-center justify-center rounded-full border-4 border-white bg-slate-950 text-xl font-semibold text-white">
-                {person.avatar}
+        <Card className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <Avatar name={person.name} className="size-20 text-xl" />
+            {person.isMe ? (
+              <Link to="/profile/edit" className="inline-flex h-10 items-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium hover:bg-slate-100">
+                Edit profile
+              </Link>
+            ) : (
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Restrictions person={person} />
+                {!person.isBlocked ? <FollowButton person={person} /> : null}
+                <MessageButton username={person.username} />
+                <ReportProfileButton username={person.username} />
               </div>
-              <div>
-                <h2 className="text-xl font-semibold">{person.name}</h2>
-                <p className="text-sm text-slate-500">@{person.username}</p>
-              </div>
-            </div>
-            <Link
-              to="/profile/edit"
-              className="inline-flex h-10 items-center justify-center rounded-md border border-slate-200 bg-white px-4 text-sm font-medium hover:bg-slate-100"
-            >
-              Edit profile
-            </Link>
+            )}
           </div>
-          <p className="max-w-2xl text-sm leading-6 text-slate-700">{person.bio}</p>
+          {person.bio ? <p className="max-w-2xl text-sm leading-6 text-slate-700">{person.bio}</p> : null}
+          {!person.isMe && person.mutualCount > 0 ? (
+            <p className="text-sm text-slate-500">Followed by {person.mutualCount} people you follow</p>
+          ) : null}
           <div className="flex flex-wrap gap-3 text-sm text-slate-600">
             <Link to={`/profile/${person.username}/followers`} className="hover:underline">
-              <span className="font-semibold text-slate-950">248</span> followers
+              <span className="font-semibold text-slate-950">{person.followerCount}</span> followers
             </Link>
             <Link to={`/profile/${person.username}/following`} className="hover:underline">
-              <span className="font-semibold text-slate-950">182</span> following
+              <span className="font-semibold text-slate-950">{person.followingCount}</span> following
             </Link>
-            <span>
-              <span className="font-semibold text-slate-950">36</span> posts
-            </span>
+            <span><span className="font-semibold text-slate-950">{person.postCount}</span> posts</span>
           </div>
         </Card>
-
-        <div className="flex gap-2">
-          <Button variant="secondary" size="sm">
-            Posts
-          </Button>
-          <Button variant="ghost" size="sm">
-            Replies
-          </Button>
-          <Button variant="ghost" size="sm">
-            Media
-          </Button>
-        </div>
-
-        {posts.slice(0, 2).map((post) => (
-          <PostCard key={post.id} post={post} />
-        ))}
+        <PostList filter={{ author: person.username }} empty="No posts yet." />
       </div>
     </section>
+  )
+}
+
+function Restrictions({ person }: { person: Profile }) {
+  const change = useSocialMutation(({ kind, on }: { kind: 'block' | 'mute'; on: boolean }) =>
+    api.setRestriction(person.username, kind, on),
+  )
+  return (
+    <>
+      <Button variant="ghost" size="sm" disabled={change.isPending}
+        onClick={() => change.mutate({ kind: 'mute', on: !person.isMuted })}>
+        {person.isMuted ? 'Unmute' : 'Mute'}
+      </Button>
+      <Button variant="ghost" size="sm" disabled={change.isPending}
+        onClick={() => {
+          if (person.isBlocked || window.confirm(`Block @${person.username}?`)) {
+            change.mutate({ kind: 'block', on: !person.isBlocked })
+          }
+        }}>
+        {person.isBlocked ? 'Unblock' : 'Block'}
+      </Button>
+      <ErrorNote error={change.error} />
+    </>
+  )
+}
+
+function MessageButton({ username }: { username: string }) {
+  const navigate = useNavigate()
+  const start = useSocialMutation(api.startConversation)
+  return (
+    <Button size="sm" variant="secondary" disabled={start.isPending}
+      onClick={() => start.mutate(username, { onSuccess: (result) => navigate(`/messages/${result.conversation.id}`) })}>
+      Message
+    </Button>
+  )
+}
+
+function ReportProfileButton({ username }: { username: string }) {
+  const report = useSocialMutation((reason: string) => api.reportProfile(username, reason))
+  const [reported, setReported] = useState(false)
+  return (
+    <>
+      <Button size="sm" variant="ghost" disabled={report.isPending || reported}
+        onClick={() => {
+          const reason = window.prompt(`Why are you reporting @${username}?`)?.trim()
+          if (reason) report.mutate(reason.slice(0, 200), { onSuccess: () => setReported(true) })
+        }}>
+        {reported ? 'Reported' : 'Report'}
+      </Button>
+      <ErrorNote error={report.error} />
+    </>
   )
 }

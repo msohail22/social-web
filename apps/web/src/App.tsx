@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import { RequireAuth } from './components/RequireAuth'
 import {
+  AnalyticsPage,
   BookmarksPage,
   ChatPage,
   CreatePostPage,
@@ -13,6 +14,7 @@ import {
   LoginPage,
   LogoutPage,
   MessagesPage,
+  ModerationPage,
   NotFoundPage,
   NotificationsPage,
   PostDetailPage,
@@ -41,6 +43,8 @@ function App() {
         <Route path="search" element={<SearchPage />} />
         <Route path="bookmarks" element={<BookmarksPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="moderation" element={<ModerationPage />} />
+        <Route path="analytics" element={<AnalyticsPage />} />
       </Route>
 
       <Route path="login" element={<LoginPage />} />

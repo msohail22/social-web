@@ -1,0 +1,7 @@
+# Copy this file to .dev.vars for optional local API overrides. Do not put secrets here.
+ALLOWED_ORIGINS=http://localhost:5173
+RATE_LIMITS=auth=10,post=10,comment=20,like=60,follow=30,report=10,media=20,message=30
+FEED_TTL_SECONDS=600
+PROFILE_CACHE_TTL_SECONDS=60
+# Comma-separated phrases rejected by the basic content moderation hook.
+BLOCKED_TERMS=
