@@ -88,7 +88,8 @@ export const api = {
   updateProfile: (input: { name: string; username: string; bio: string }) =>
     send<{ user: Profile }>('/users/me', 'PATCH', input),
   searchUsers: (q: string, cursor = '') => apiRequest<{ users: Profile[]; nextCursor: string | null }>(`/users?${new URLSearchParams({ q, cursor })}`),
-  suggestions: (offset = 0) => apiRequest<{ users: SuggestedProfile[]; nextOffset: number | null }>('/users/suggestions?offset=' + offset),
+  suggestions: () => apiRequest<{ users: SuggestedProfile[]; nextOffset: number | null }>('/users/suggestions'),
+  suggestionsPage: (offset = 0) => apiRequest<{ users: SuggestedProfile[]; nextOffset: number | null }>('/users/suggestions?offset=' + offset),
   connections: (username: string, kind: 'followers' | 'following', offset: number) =>
     apiRequest<UserPage>(`${user(username)}/${kind}?offset=${offset}`),
   setFollow: (username: string, follow: boolean) => send<{ user: Profile }>(`${user(username)}/follow`, follow ? 'PUT' : 'DELETE'),

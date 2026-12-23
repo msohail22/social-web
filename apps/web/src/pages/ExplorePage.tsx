@@ -9,7 +9,7 @@ import { api } from '../lib/api/social.service'
 export function ExplorePage() {
   const suggestions = useInfiniteQuery({
     queryKey: ['social', 'suggestions'],
-    queryFn: ({ pageParam }) => api.suggestions(pageParam),
+    queryFn: ({ pageParam }) => api.suggestionsPage(pageParam),
     initialPageParam: 0,
     getNextPageParam: (page) => page.nextOffset ?? undefined,
   })
