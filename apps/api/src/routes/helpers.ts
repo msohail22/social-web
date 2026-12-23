@@ -1,11 +1,20 @@
 import type { Context } from "hono";
 import type { AppEnv } from "../types/bindings";
+import type { AppQueue } from "../services/jobs";
 
 export const PAGE_SIZE = 20;
 
 export const readJson = async (c: Context<AppEnv>): Promise<Record<string, unknown>> => {
   const body = await c.req.json().catch(() => null);
   return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+};
+
+/** Wrap queue sends with the request ID already emitted by requestLog. */
+export const requestQueue = (c: Context<AppEnv>): AppQueue | undefined => {
+  const queue = c.env.APP_QUEUE;
+  if (!queue) return undefined;
+  const traceId = c.res.headers.get("X-Request-ID") ?? undefined;
+  return { send: (job) => queue.send({ ...job, traceId }) };
 };
 
 export const encodeCursor = (createdAt: string, id: string): string => createdAt + "|" + id;

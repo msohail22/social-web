@@ -7,7 +7,7 @@ import { enqueueFeedFanout } from "../services/feed-fanout";
 import { recordActivity } from "../services/activity";
 import { publishPostEvent } from "../services/realtime";
 import type { AppEnv } from "../types/bindings";
-import { decodeCursor, encodeCursor, toFtsQuery, PAGE_SIZE, readJson } from "./helpers";
+import { decodeCursor, encodeCursor, toFtsQuery, PAGE_SIZE, readJson, requestQueue } from "./helpers";
 
 const MAX_POST_LENGTH = 500;
 const MAX_COMMENT_LENGTH = 300;
@@ -189,8 +189,9 @@ postRoutes.post("/", async (c) => {
 		await c.env.DB.prepare("UPDATE media SET post_id = ?, position = ? WHERE id = ?").bind(id, position, imageId).run();
 	}
 	if (verdict.action === "flag") await flag(c.env.DB, id, verdict.reason);
-	await enqueueFeedFanout(c.env.DB, c.env.APP_QUEUE, { postId: id, authorId: viewerId, createdAt });
-	await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "post.created", id);
+	const queue = requestQueue(c);
+	await enqueueFeedFanout(c.env.DB, queue, { postId: id, authorId: viewerId, createdAt });
+	await recordActivity(c.env.DB, queue, viewerId, "post.created", id);
 
 	return c.json({ post: await findPost(c.env.DB, viewerId, id) }, 201);
 });
@@ -213,8 +214,9 @@ postRoutes.on(["PUT", "DELETE"], "/:postId/like", async (c) => {
 			: "DELETE FROM post_likes WHERE post_id = ? AND user_id = ?";
 	if (c.req.method === "PUT") {
 		await c.env.DB.prepare(sql).bind(postId, viewerId, new Date().toISOString()).run();
-		await notify(c.env.DB, "like", viewerId, row.author_id, postId, c.env.APP_QUEUE);
-		await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "post.liked", postId);
+		const queue = requestQueue(c);
+		await notify(c.env.DB, "like", viewerId, row.author_id, postId, queue);
+		await recordActivity(c.env.DB, queue, viewerId, "post.liked", postId);
 	} else {
 		await c.env.DB.prepare(sql).bind(postId, viewerId).run();
 	}
@@ -302,8 +304,9 @@ postRoutes.post("/:postId/comments", async (c) => {
 		.bind(comment.id, postId, viewer.id, content, comment.createdAt)
 		.run();
 
-	await notify(c.env.DB, "comment", viewer.id, row.author_id, postId, c.env.APP_QUEUE);
-	await recordActivity(c.env.DB, c.env.APP_QUEUE, viewer.id, "comment.created", comment.id);
+	const queue = requestQueue(c);
+	await notify(c.env.DB, "comment", viewer.id, row.author_id, postId, queue);
+	await recordActivity(c.env.DB, queue, viewer.id, "comment.created", comment.id);
 	if (verdict.action === "flag") await flag(c.env.DB, postId, verdict.reason).catch(() => {});
 	const updated = await findPost(c.env.DB, viewer.id, postId);
 	if (updated) await publishPostEvent(c.env, { type: "comment.created", postId, occurredAt: new Date().toISOString(), data: { commentCount: updated.commentCount } });

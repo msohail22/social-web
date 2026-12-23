@@ -13,7 +13,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for system design and data flow
 - **Media originals and previews:** Cloudflare R2.
 - **Media transformation:** Cloudflare Images binding, invoked by a retryable Queue job.
 - **Async jobs:** Cloudflare Queues for notification delivery, activity logging, feed fan-out and thumbnail processing.
-- **Telemetry:** Workers Analytics Engine for request status and latency.
+- **Telemetry:** Workers Analytics Engine for request status, latency and queue job outcomes.
 - **Realtime:** SQLite-backed Durable Objects with hibernatable WebSockets for post interactions and direct messages.
 
 ## Requirements

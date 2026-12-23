@@ -101,6 +101,8 @@ A successful export is not proof of a successful restore. Run a restore rehearsa
 
 The API emits one JSON request log per request with a request ID, route, status, latency and authenticated user ID. It writes request dimensions and latency to Workers Analytics Engine when the configured dataset binding is active. Cookies, authorization headers, bodies and query strings are not logged.
 
+Queue jobs emit structured success/failure logs and Analytics Engine points keyed by queue and job type, with handler duration. Jobs produced by an HTTP request carry that request ID into queue logs and Analytics Engine indexes. This provides basic async correlation; it is not distributed tracing.
+
 Suggested initial operational targets (to be validated with real traffic, not yet enforced as SLOs):
 - API availability: 99.5% monthly.
 - Auth/feed/post read p95 latency: under 500 ms.
@@ -108,7 +110,7 @@ Suggested initial operational targets (to be validated with real traffic, not ye
 - Queue age: under 60 seconds for normal jobs.
 - 5xx rate: under 1% over a rolling 15-minute window.
 
-Distributed traces, alert policies and SLO enforcement are not provisioned by this repository yet.
+Candidate thresholds, error budget and response actions are listed in [ALERTS.md](ALERTS.md). Cloudflare alert rules, destinations and SLO enforcement are account-specific and are not provisioned by this repository yet.
 
 ## Moderation and spam rules
 

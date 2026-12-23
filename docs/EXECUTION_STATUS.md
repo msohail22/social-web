@@ -15,7 +15,7 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 | 6 | Queues and background jobs | Partially implemented with operational guidance | Notification, activity, feed fan-out and media jobs have retry/DLQ handling; FTS indexing remains synchronous by design and email/webhook dispatch needs provider configuration |
 | 7 | Caching and performance | Core paths implemented and locally verified | Feed snapshot consistency, profile invalidation and counter repair are documented/tested; production query-plan review and representative load validation remain |
 | 8 | Moderation and safety | Core flows and explainable spam rules implemented | Production moderation policy review and real-world false-positive tuning remain |
-| 9 | Logging, metrics and analytics | Partially implemented | Structured logs, Analytics Engine points and admin dashboard exist; distributed traces, alert policies and enforceable SLOs remain |
+| 9 | Logging, metrics and analytics | Request/queue metrics and basic trace correlation implemented | Active Cloudflare alerts, distributed tracing and production SLO enforcement remain |
 | 10 | UX, accessibility, E2E/load tests | Partially implemented | API tests and API health smoke exist; automated browser E2E, sustained load tests and human accessibility audit remain |
 | 11 | Launch readiness | Not complete | Live Cloudflare deploy, R2 backup/restore rehearsal, security sign-off, rate-limit tuning and production runbooks remain |
 
@@ -36,6 +36,8 @@ This is a source/CI assessment for `feature/dark-glass-ui`. It is not a producti
 - Durable Object WebSocket rooms for post and conversation interaction events, with reconnecting browser clients.
 - D1 FTS5 full-text search maintained atomically by triggers.
 - Admin-only aggregate analytics endpoint/dashboard, structured request logs and optional Analytics Engine points.
+- Queue success/failure logs and Analytics Engine metrics, correlated to originating HTTP request IDs when available.
+- Initial alert thresholds, error budget and response guidance documented in `docs/ALERTS.md`.
 - Hourly cleanup for abandoned uploads, expired sessions and old rate-limit rows.
 - Deployment and D1 logical backup/restore scripts.
 - API test/typecheck and web lint/build workflows.

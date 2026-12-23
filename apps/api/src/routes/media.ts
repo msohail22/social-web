@@ -47,7 +47,7 @@ mediaRoutes.post(
     // GIFs are preserved as animated originals. Other formats are transformed server-side when Images is bound.
     const thumbnailStatus = kind.type === "image/gif"
       ? "skipped"
-      : await enqueueMediaThumbnail(c.env, id);
+      : await enqueueMediaThumbnail(c.env, id, c.res.headers.get("X-Request-ID") ?? undefined);
     return c.json({ id, thumbnailStatus }, 201);
   },
 );

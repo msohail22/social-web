@@ -3,7 +3,7 @@ import { requireAuth } from "../middleware";
 import { notBlocked, notify } from "../services/social";
 import { recordActivity } from "../services/activity";
 import type { AppEnv } from "../types/bindings";
-import { toFtsQuery, PAGE_SIZE, readJson } from "./helpers";
+import { toFtsQuery, PAGE_SIZE, readJson, requestQueue } from "./helpers";
 
 type UserRow = {
   id: string;
@@ -150,7 +150,7 @@ userRoutes.patch("/me", async (c) => {
 
   await c.env.FEED_CACHE.delete("profile:v1:" + viewerId + ":" + previousUsername).catch(() => {});
   await c.env.FEED_CACHE.delete("profile:v1:" + viewerId + ":" + username).catch(() => {});
-  await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "profile.updated", viewerId);
+  await recordActivity(c.env.DB, requestQueue(c), viewerId, "profile.updated", viewerId);
   const found = await findUser(c.env.DB, viewerId, username);
   return found ? c.json({ user: found.profile }) : c.json({ error: "Profile could not be loaded." }, 500);
 });
@@ -165,7 +165,7 @@ userRoutes.post("/:username/report", async (c) => {
   await c.env.DB.prepare(
     "INSERT OR IGNORE INTO content_reports (id, reporter_id, target_type, target_id, reason, created_at) VALUES (?, ?, 'profile', ?, ?, ?)",
   ).bind(crypto.randomUUID(), viewerId, found.id, reason, new Date().toISOString()).run();
-  await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "profile.reported", found.id);
+  await recordActivity(c.env.DB, requestQueue(c), viewerId, "profile.reported", found.id);
   return c.json({ ok: true });
 });
 
@@ -210,10 +210,11 @@ userRoutes.on(["PUT", "DELETE"], "/:username/follow", async (c) => {
     await c.env.DB.prepare(
       "INSERT OR IGNORE INTO feed_inbox(user_id, post_id, created_at) SELECT ?, id, created_at FROM posts WHERE author_id = ? AND hidden = 0",
     ).bind(viewerId, found.id).run();
-    await notify(c.env.DB, "follow", viewerId, found.id, null, c.env.APP_QUEUE);
+    const queue = requestQueue(c);
+    await notify(c.env.DB, "follow", viewerId, found.id, null, queue);
     await c.env.FEED_CACHE.delete(`profile:v1:${viewerId}:${username}`).catch(() => {});
     await c.env.FEED_CACHE.delete(`profile:v1:${found.id}:${c.get("user")!.username}`).catch(() => {});
-    await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "user.followed", found.id);
+    await recordActivity(c.env.DB, queue, viewerId, "user.followed", found.id);
   } else {
     await c.env.DB.prepare("DELETE FROM follows WHERE follower_id = ? AND following_id = ?")
       .bind(viewerId, found.id).run();
@@ -222,7 +223,7 @@ userRoutes.on(["PUT", "DELETE"], "/:username/follow", async (c) => {
     ).bind(viewerId, found.id).run();
     await c.env.FEED_CACHE.delete(`profile:v1:${viewerId}:${username}`).catch(() => {});
     await c.env.FEED_CACHE.delete(`profile:v1:${found.id}:${c.get("user")!.username}`).catch(() => {});
-    await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "user.unfollowed", found.id);
+    await recordActivity(c.env.DB, requestQueue(c), viewerId, "user.unfollowed", found.id);
   }
 
   const refreshed = await findUser(c.env.DB, viewerId, username);
@@ -254,7 +255,7 @@ for (const [action, table] of [["block", "blocks"], ["mute", "mutes"]] as const)
     }
     await c.env.FEED_CACHE.delete("profile:v1:" + viewerId + ":" + username).catch(() => {});
     await c.env.FEED_CACHE.delete("profile:v1:" + found.id + ":" + c.get("user")!.username).catch(() => {});
-    await recordActivity(c.env.DB, c.env.APP_QUEUE, viewerId, "user." + action, found.id);
+    await recordActivity(c.env.DB, requestQueue(c), viewerId, "user." + action, found.id);
     const refreshed = await findUser(c.env.DB, viewerId, username);
     return refreshed ? c.json({ user: refreshed.profile }) : c.json({ error: "User not found." }, 404);
   });

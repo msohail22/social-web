@@ -18,11 +18,12 @@ export type MediaProcessJob = {
   mediaId: string;
 };
 
-export type AppJob =
+export type AppJob = (
   | { type: "notification"; payload: NotificationJob }
   | { type: "activity"; payload: ActivityJob }
   | { type: "feed.fanout"; payload: FeedFanoutJob }
-  | { type: "media.process"; payload: MediaProcessJob };
+  | { type: "media.process"; payload: MediaProcessJob }
+) & { traceId?: string };
 
 export type AppQueue = {
   send(message: AppJob): Promise<void>;

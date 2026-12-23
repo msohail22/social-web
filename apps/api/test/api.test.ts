@@ -43,9 +43,23 @@ const createCache = () => {
 	};
 };
 
-let env: { DB: any; RATE_LIMITS: string; MEDIA: any; FEED_CACHE: any; IMAGES?: any; APP_QUEUE?: any };
+type MetricPoint = { blobs?: string[]; doubles?: number[]; indexes?: string[] };
+let metricPoints: MetricPoint[];
+let env: {
+	DB: any;
+	RATE_LIMITS: string;
+	MEDIA: any;
+	FEED_CACHE: any;
+	IMAGES?: any;
+	APP_QUEUE?: any;
+	ANALYTICS: { writeDataPoint: (point: MetricPoint) => void };
+};
 beforeEach(() => {
-	env = { DB: createDb(), RATE_LIMITS: "auth=1000,post=1000", MEDIA: createStore(), FEED_CACHE: createCache() };
+	metricPoints = [];
+	env = {
+		DB: createDb(), RATE_LIMITS: "auth=1000,post=1000", MEDIA: createStore(), FEED_CACHE: createCache(),
+		ANALYTICS: { writeDataPoint: (point) => { metricPoints.push(point); } },
+	};
 });
 
 const call = async (path: string, method = "GET", cookie = "", body?: unknown, headers: Record<string, string> = {}) => {
@@ -376,6 +390,7 @@ test("queue consumer delivers notifications, activity events and feed fan-out id
     {
       body: {
         type: "notification",
+        traceId: "trace-notification",
         payload: { id: notificationId, userId: recipient!.id, actorId: actor!.id, type: "follow", postId: null, createdAt: occurredAt },
       },
       acknowledged: false,
@@ -403,6 +418,10 @@ test("queue consumer delivers notifications, activity events and feed fan-out id
   ];
   await queue({ queue: "social-web-jobs", messages } as never, env as never);
   expect(messages.every((message) => message.acknowledged)).toBe(true);
+  const queueMetrics = () => metricPoints.filter((point) => point.blobs?.[0] === "social-web-jobs");
+  expect(queueMetrics()).toHaveLength(3);
+  expect(queueMetrics()[0]?.blobs).toEqual(["social-web-jobs", "notification", "success"]);
+  expect(queueMetrics()[0]?.indexes).toEqual(["trace-notification"]);
 
   await queue({ queue: "social-web-jobs", messages } as never, env as never);
   expect((await call("/notifications", "GET", author.cookie)).data.notifications.filter((n: any) => n.id === notificationId)).toHaveLength(1);
@@ -410,6 +429,37 @@ test("queue consumer delivers notifications, activity events and feed fan-out id
   const activities = await env.DB.prepare("SELECT COUNT(*) AS count FROM activity_events WHERE event_type = 'test.queue'")
     .first() as { count: number } | null;
   expect(activities?.count).toBe(1);
+});
+
+test("request IDs propagate into queued jobs", async () => {
+  const user = await signUp("trace_user");
+  const jobs: any[] = [];
+  env.APP_QUEUE = { send: async (job: any) => { jobs.push(job); } };
+  const response = await call("/posts", "POST", user.cookie, { content: "trace this post" });
+  const requestId = response.headers.get("x-request-id");
+
+  expect(requestId).toBeTruthy();
+  expect(jobs).toHaveLength(2);
+  expect(jobs.every((job) => job.traceId === requestId)).toBe(true);
+});
+
+test("failed queue jobs emit failure metrics and retain their trace ID", async () => {
+  let retried = false;
+  const occurredAt = new Date().toISOString();
+  const message = {
+    body: {
+      type: "notification",
+      traceId: "trace-failed",
+      payload: { id: crypto.randomUUID(), userId: "missing", actorId: "actor", type: "invalid", postId: null, createdAt: occurredAt },
+    },
+    ack() { throw new Error("Failed job must not be acknowledged"); },
+    retry() { retried = true; },
+  };
+
+  await queue({ queue: "social-web-jobs", messages: [message] } as never, env as never);
+  expect(retried).toBe(true);
+  expect(metricPoints.at(-1)?.blobs).toEqual(["social-web-jobs", "notification", "failure"]);
+  expect(metricPoints.at(-1)?.indexes).toEqual(["trace-failed"]);
 });
 
 test("profile cache never bypasses profile hiding", async () => {

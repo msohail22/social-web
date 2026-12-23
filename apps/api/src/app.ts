@@ -72,8 +72,9 @@ app.onError((error, c) => {
 /** Queue handlers for notifications, activity, feed fan-out and server-side media previews. */
 export const queue = async (batch: MessageBatch<AppJob>, env: Bindings): Promise<void> => {
   for (const message of batch.messages) {
+    const job = message.body;
+    const startedAt = Date.now();
     try {
-      const job = message.body;
       if (job.type === "notification") {
         await deliverNotification(env.DB, job.payload);
       } else if (job.type === "activity") {
@@ -87,15 +88,54 @@ export const queue = async (batch: MessageBatch<AppJob>, env: Bindings): Promise
         await processMediaThumbnail(env, job.payload.mediaId);
       }
       message.ack();
+      const durationMs = Date.now() - startedAt;
+      console.log(JSON.stringify({
+        level: "info",
+        event: "queue.job_processed",
+        queue: batch.queue,
+        jobType: job.type,
+        requestId: job.traceId ?? null,
+        status: "success",
+        durationMs,
+      }));
+      writeQueueMetric(env, batch.queue, job, "success", durationMs);
     } catch (error) {
+      const durationMs = Date.now() - startedAt;
       console.error(JSON.stringify({
         level: "error",
         event: "queue.job_failed",
         queue: batch.queue,
+        jobType: job.type,
+        requestId: job.traceId ?? null,
+        durationMs,
         message: error instanceof Error ? error.message : "Unknown error",
       }));
+      writeQueueMetric(env, batch.queue, job, "failure", durationMs);
       message.retry();
     }
+  }
+};
+
+const writeQueueMetric = (
+  env: Bindings,
+  queueName: string,
+  job: AppJob,
+  outcome: "success" | "failure",
+  durationMs: number,
+): void => {
+  try {
+    env.ANALYTICS?.writeDataPoint({
+      blobs: [queueName, job.type, outcome],
+      doubles: [durationMs],
+      indexes: job.traceId ? [job.traceId] : undefined,
+    });
+  } catch (error) {
+    console.warn(JSON.stringify({
+      level: "warn",
+      event: "analytics.queue_write_failed",
+      requestId: job.traceId ?? null,
+      message: error instanceof Error ? error.message : "Unknown error",
+    }));
   }
 };
 

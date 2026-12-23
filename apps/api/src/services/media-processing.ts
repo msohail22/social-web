@@ -96,12 +96,13 @@ export const processMediaThumbnail = async (
 export const enqueueMediaThumbnail = async (
   env: Pick<Bindings, "DB" | "MEDIA" | "IMAGES" | "APP_QUEUE">,
   mediaId: string,
+  traceId?: string,
 ): Promise<"ready" | "skipped" | "pending"> => {
   if (!env.IMAGES) return "pending";
 
   if (env.APP_QUEUE) {
     try {
-      await env.APP_QUEUE.send({ type: "media.process", payload: { mediaId } });
+      await env.APP_QUEUE.send({ type: "media.process", payload: { mediaId }, traceId });
       return "pending";
     } catch (error) {
       console.error(JSON.stringify({
